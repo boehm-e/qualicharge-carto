@@ -111,11 +111,7 @@ function ensureRefreshTimer() {
   state.timer.unref?.();
 }
 
-interface GetCachedIRVEPointsResponseOptions {
-  refreshStale?: boolean;
-}
-
-export async function getCachedIRVEPointsResponse(options: GetCachedIRVEPointsResponseOptions = {}) {
+export async function getCachedIRVEPointsResponse() {
   ensureRefreshTimer();
 
   if (!state.response) {
@@ -123,14 +119,6 @@ export async function getCachedIRVEPointsResponse(options: GetCachedIRVEPointsRe
   }
 
   if (Date.now() - state.response.loadedAt >= getRefreshIntervalMs()) {
-    if (options.refreshStale) {
-      return refreshCache().catch((error: unknown) => {
-        console.error("Failed to refresh stale IRVE points cache", error);
-
-        return state.response as CachedResponse;
-      });
-    }
-
     void refreshCache().catch((error: unknown) => {
       console.error("Failed to refresh stale IRVE points cache", error);
     });

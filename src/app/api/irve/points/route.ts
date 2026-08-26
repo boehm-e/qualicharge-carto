@@ -20,7 +20,7 @@ function getContentLength(body: ArrayBuffer | string) {
 }
 
 async function getIRVEPointsResponseContext(request: Request) {
-  const cached = await getCachedIRVEPointsResponse({ refreshStale: true });
+  const cached = await getCachedIRVEPointsResponse();
   const acceptedEncoding = request.headers.get("accept-encoding") ?? "";
   const supportsBrotli = acceptedEncoding.includes("br");
   const supportsGzip = acceptedEncoding.includes("gzip");
