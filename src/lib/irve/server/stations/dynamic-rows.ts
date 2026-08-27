@@ -4,6 +4,7 @@ import { cacheOptions } from "../config";
 import { toNullableString, toRequiredString } from "../coerce";
 import { parseCsvRecordStream } from "../csv";
 import { getDynamicCsvUrl } from "../data-gouv";
+import { withIRVESourceErrorLogging } from "../source-observability";
 
 type DynamicCsvRow = Partial<Record<keyof QualichargeEVSEDynamic | "id_station_itinerance", unknown>>;
 
@@ -25,21 +26,25 @@ function toDynamicRow(row: DynamicCsvRow): QualichargeEVSEDynamic {
 }
 
 export async function loadDynamicRows() {
-  const response = await fetch(await getDynamicCsvUrl(), cacheOptions);
-  if (!response.ok) {
-    throw new Error(`Unable to fetch dynamic IRVE CSV: HTTP ${response.status}`);
-  }
+  const url = await getDynamicCsvUrl();
 
-  if (!response.body) {
-    throw new Error("Unable to fetch dynamic IRVE CSV: missing response body");
-  }
+  return withIRVESourceErrorLogging("dynamic-csv", url, async () => {
+    const response = await fetch(url, cacheOptions);
+    if (!response.ok) {
+      throw new Error(`Unable to fetch dynamic IRVE CSV: HTTP ${response.status}`);
+    }
 
-  const dynamicMap = new Map<string, QualichargeEVSEDynamic>();
+    if (!response.body) {
+      throw new Error("Unable to fetch dynamic IRVE CSV: missing response body");
+    }
 
-  for await (const row of parseCsvRecordStream(response.body) as AsyncIterable<DynamicCsvRow>) {
-    const dynamicRow = toDynamicRow(row);
-    dynamicMap.set(getDynamicKey(dynamicRow.id_pdc_itinerance), dynamicRow);
-  }
+    const dynamicMap = new Map<string, QualichargeEVSEDynamic>();
 
-  return dynamicMap;
+    for await (const row of parseCsvRecordStream(response.body) as AsyncIterable<DynamicCsvRow>) {
+      const dynamicRow = toDynamicRow(row);
+      dynamicMap.set(getDynamicKey(dynamicRow.id_pdc_itinerance), dynamicRow);
+    }
+
+    return dynamicMap;
+  });
 }

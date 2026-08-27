@@ -5,6 +5,7 @@ import { asyncBufferFromUrl, parquetMetadataAsync, parquetReadObjects } from "hy
 import { compressors } from "hyparquet-compressors";
 
 import { cacheOptions } from "./config";
+import { withIRVESourceErrorLogging } from "./source-observability";
 
 async function asyncBufferFromLocalFile(path: string): Promise<AsyncBuffer> {
   const buffer = await readFile(path);
@@ -17,8 +18,17 @@ async function asyncBufferFromLocalFile(path: string): Promise<AsyncBuffer> {
   };
 }
 
-export function readRemoteParquetBuffer(url: string) {
-  return asyncBufferFromUrl({ url, requestInit: cacheOptions });
+export async function readRemoteParquetBuffer(url: string): Promise<AsyncBuffer> {
+  const remoteFile = await withIRVESourceErrorLogging("static-parquet", url, () =>
+    asyncBufferFromUrl({ url, requestInit: cacheOptions })
+  );
+
+  return {
+    byteLength: remoteFile.byteLength,
+    slice(start, end) {
+      return withIRVESourceErrorLogging("static-parquet", url, () => remoteFile.slice(start, end));
+    },
+  };
 }
 
 export async function readParquetRows<T>(file: AsyncBuffer) {

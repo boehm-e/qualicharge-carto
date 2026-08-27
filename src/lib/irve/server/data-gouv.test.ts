@@ -5,6 +5,7 @@ import { getDynamicCsvUrl, getStaticParquetUrl } from "./data-gouv";
 describe("data.gouv.fr parquet URL resolution", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   it("reads the current parquet URL from resource metadata", async () => {
@@ -45,9 +46,16 @@ describe("data.gouv.fr parquet URL resolution", () => {
 
   it("fails when the data.gouv.fr resource request fails", async () => {
     const fetchMock = vi.fn(async () => new Response(null, { status: 503 }));
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
     vi.stubGlobal("fetch", fetchMock);
 
     await expect(getDynamicCsvUrl()).rejects.toThrow("HTTP 503");
+    expect(JSON.parse(String(consoleError.mock.calls[0]?.[0]))).toMatchObject({
+      event: "irve_source_load_failed",
+      source: "dynamic-metadata",
+      url: "https://www.data.gouv.fr/api/1/datasets/infrastructures-de-recharge-pour-vehicules-electriques-donnees-ouvertes/resources/411443b1-6667-473f-8217-1c57c167408f/",
+      error: "Unable to resolve data.gouv.fr resource 411443b1-6667-473f-8217-1c57c167408f: HTTP 503",
+    });
   });
 
   it("fails when the dynamic resource metadata has no latest URL", async () => {
