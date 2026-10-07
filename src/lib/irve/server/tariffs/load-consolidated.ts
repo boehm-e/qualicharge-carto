@@ -39,6 +39,10 @@ export async function loadConsolidatedTariffs(url: string) {
   const file = await readRemoteParquetBuffer(url);
   const rows = await readParquetRows<ConsolidatedTariffParquetRow>(file);
 
+  return indexConsolidatedTariffs(rows);
+}
+
+export function indexConsolidatedTariffs(rows: ConsolidatedTariffParquetRow[]) {
   return rows.flatMap((row): IndexedTariff[] => {
     const parsed = parseTariffRaw(row.raw);
     const identity = getTariffIdentity(parsed);

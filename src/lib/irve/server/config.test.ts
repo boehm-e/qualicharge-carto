@@ -42,10 +42,20 @@ describe("getIRVEDataSource", () => {
 });
 
 describe("getTariffSourceMode", () => {
-  it("defaults to local parquet provider directories", () => {
+  it("defaults to opendata", () => {
     delete process.env.TARIFF_SOURCE_MODE;
 
+    expect(getTariffSourceMode()).toBe("opendata");
+  });
+
+  it("supports local files explicitly", () => {
+    process.env.TARIFF_SOURCE_MODE = "local-files";
     expect(getTariffSourceMode()).toBe("local-files");
+  });
+
+  it("rejects unknown modes", () => {
+    process.env.TARIFF_SOURCE_MODE = "invalid";
+    expect(() => getTariffSourceMode()).toThrow("Invalid TARIFF_SOURCE_MODE");
   });
 
   it("can load the legacy consolidated parquet URL", () => {

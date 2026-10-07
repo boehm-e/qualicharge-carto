@@ -1,4 +1,4 @@
-export type IRVESource = "dynamic-metadata" | "dynamic-csv" | "static-metadata" | "static-parquet" | "opendata-static-csv" | "opendata-dynamic-csv";
+export type IRVESource = "dynamic-metadata" | "dynamic-csv" | "static-metadata" | "static-parquet" | "opendata-static-csv" | "opendata-dynamic-csv" | "opendata-tariffs-csv";
 
 type ErrorWithCode = {
   code?: unknown;

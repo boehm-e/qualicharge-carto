@@ -3,7 +3,7 @@ import { cacheOptions } from "../config";
 import { parseCsvRecordStream } from "../csv";
 import type { IRVESourceLoader } from "./types";
 
-type OpenDataDataset = "statiques" | "statuses";
+type OpenDataDataset = "statiques" | "statuses" | "tariffs";
 
 function getRequiredEnvironmentVariable(name: "OPENDATA_BASE_URL" | "OPENDATA_PASSWORD" | "OPENDATA_USERNAME") {
   const value = process.env[name];
@@ -49,11 +49,11 @@ function getOpenDataRequestInit(): RequestInit {
   };
 }
 
-async function* streamOpenDataCsv(dataset: OpenDataDataset) {
+export async function* streamOpenDataCsv(dataset: OpenDataDataset) {
   const url = getOpenDataDatasetUrl(dataset);
   const requestInit = getOpenDataRequestInit();
   yield* withIRVESourceStreamErrorLogging(
-    dataset === "statiques" ? "opendata-static-csv" : "opendata-dynamic-csv",
+    dataset === "tariffs" ? "opendata-tariffs-csv" : dataset === "statiques" ? "opendata-static-csv" : "opendata-dynamic-csv",
     url,
     async function* () {
       const response = await fetch(url, requestInit);

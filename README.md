@@ -24,21 +24,21 @@ The IRVE static and dynamic source is selected with:
 
 - `IRVE_DATA_SOURCE`: `opendata` or `datagouv`. Defaults to `opendata`.
 
-When `IRVE_DATA_SOURCE=opendata`, the backend requires:
+When `IRVE_DATA_SOURCE=opendata` or `TARIFF_SOURCE_MODE=opendata`, the backend requires:
 
 - `OPENDATA_BASE_URL`: opendata service root URL, without the `/d` dataset path.
 - `OPENDATA_USERNAME`: HTTP Basic authentication username.
 - `OPENDATA_PASSWORD`: HTTP Basic authentication password.
 
-`IRVE_DATA_SOURCE=datagouv` uses the public data.gouv.fr resource metadata and does not require additional credentials.
+`IRVE_DATA_SOURCE=datagouv` uses the public data.gouv.fr resource metadata. Open Data credentials are still required if tariffs use Open Data.
 
 The backend also accepts these optional environment variables:
 
-- `TARIFF_SOURCE_MODE`: tariff loading strategy. Defaults to `local-files`. Use `consolidated` to load the legacy single parquet URL.
+- `TARIFF_SOURCE_MODE`: tariff loading strategy. Defaults to `opendata`: downloads `/d/tariffs.csv` using the same Open Data URL and HTTP Basic credentials as static/dynamic data. This replaces local tariffs; it does not combine both sources. Use `local-files` for local Parquet files or `consolidated` for the legacy single parquet URL.
 - `TARIFF_PARQUET_DIR`: local tariff parquet root directory. Defaults to `data/tariffs`.
   Each direct child folder is parsed as one provider and must contain `qualicharge_tariff.parquet` and `qualicharge_tariffpdc.parquet`, for example `data/tariffs/tesla/qualicharge_tariff.parquet`.
 - `TARIFFS_PARQUET_URL`: legacy consolidated tariff parquet URL used when `TARIFF_SOURCE_MODE=consolidated`. Defaults to `http://localhost:8020/d/tariffs.parquet`.
-- `PARQUET_REFRESH_INTERVAL_SECONDS`: cache refresh interval in seconds. Defaults to `300`.
+- `IRVE_REFRESH_INTERVAL_SECONDS`: server cache refresh interval for static data, statuses and tariffs, in seconds. Defaults to `300` (5 minutes) when unset, empty or not a positive integer.
 - `TARIFF_MARKER_SESSION_DURATION_MINUTES`: session duration used to evaluate tariff restrictions for map markers. Defaults to `30`.
 - `TARIFF_MARKER_SESSION_KWH`: session energy used to evaluate tariff restrictions for map markers. Defaults to `51`.
 
@@ -62,3 +62,11 @@ npm run start
 ```
 
 This app now requires a Node.js Next server for the API route and cache; it is not a static export.
+
+The first map/station request loads all sources. Each running server process then refreshes
+the shared dataset in the background every 5 minutes by default; browser requests reuse
+that cache. Concurrent loads are deduplicated and refresh attempts, including retries after
+failure, are spaced by at least the configured interval. Open Data tariff errors keep the
+previous complete dataset; an initial failure returns an error until a later attempt succeeds.
+The cache is in memory: restarts trigger a new initial load, and each server instance has its
+own refresh cycle. This interval controls dataviz downloads, not upstream database updates.
