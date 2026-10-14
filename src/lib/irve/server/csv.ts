@@ -3,18 +3,20 @@ type CsvRecord = Record<string, string>;
 function createCsvParser() {
   let headers: string[] | null = null;
   let row: string[] = [];
-  let field = "";
+  let field: string[] = [];
   let quoted = false;
   let pendingQuote = false;
   let skipNextLf = false;
 
   function finishField() {
-    row.push(field);
-    field = "";
+    // Materialize one flat string per field. Repeated string concatenation can
+    // retain V8 string trees in the dataset cache across refreshes.
+    row.push(field.join(""));
+    field = [];
   }
 
   function finishRow(): CsvRecord | null {
-    if (row.length === 0 && field === "") {
+    if (row.length === 0 && field.length === 0) {
       return null;
     }
 
@@ -43,7 +45,7 @@ function createCsvParser() {
     if (pendingQuote) {
       pendingQuote = false;
       if (char === '"') {
-        field += '"';
+        field.push('"');
         return null;
       }
 
@@ -55,13 +57,13 @@ function createCsvParser() {
       if (char === '"') {
         pendingQuote = true;
       } else {
-        field += char;
+        field.push(char);
       }
 
       return null;
     }
 
-    if (char === '"' && field === "") {
+    if (char === '"' && field.length === 0) {
       quoted = true;
       return null;
     }
@@ -80,7 +82,7 @@ function createCsvParser() {
       return finishRow();
     }
 
-    field += char;
+    field.push(char);
     return null;
   }
 
