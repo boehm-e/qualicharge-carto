@@ -24,7 +24,7 @@ The IRVE static and dynamic source is selected with:
 
 - `IRVE_DATA_SOURCE`: `opendata` or `datagouv`. Defaults to `opendata`.
 
-When `IRVE_DATA_SOURCE=opendata` or `TARIFF_SOURCE_MODE=opendata`, the backend requires:
+When `IRVE_DATA_SOURCE=opendata` or `TARIFF_SOURCE_MODE` is `opendata` or `combined`, the backend requires:
 
 - `OPENDATA_BASE_URL`: opendata service root URL, without the `/d` dataset path.
 - `OPENDATA_USERNAME`: HTTP Basic authentication username.
@@ -34,7 +34,7 @@ When `IRVE_DATA_SOURCE=opendata` or `TARIFF_SOURCE_MODE=opendata`, the backend r
 
 The backend also accepts these optional environment variables:
 
-- `TARIFF_SOURCE_MODE`: tariff loading strategy. Defaults to `opendata`: downloads `/d/tariffs.csv` using the same Open Data URL and HTTP Basic credentials as static/dynamic data. This replaces local tariffs; it does not combine both sources. Use `local-files` for local Parquet files or `consolidated` for the legacy single parquet URL.
+- `TARIFF_SOURCE_MODE`: tariff loading strategy. Defaults to `combined`: combines local Parquet tariffs with `/d/tariffs.csv`, using the same Open Data URL and HTTP Basic credentials as static/dynamic data. Identical OCPI identities, versions and validity periods are merged with all their PDC associations; Open Data content takes precedence. Different versions retain the existing validity/version selection rules. Use `opendata` for production tariffs alone, `local-files` for local files alone, or `consolidated` for the legacy single parquet URL.
 - `TARIFF_PARQUET_DIR`: local tariff parquet root directory. Defaults to `data/tariffs`.
   Each direct child folder is parsed as one provider and must contain `qualicharge_tariff.parquet` and `qualicharge_tariffpdc.parquet`, for example `data/tariffs/tesla/qualicharge_tariff.parquet`.
 - `TARIFFS_PARQUET_URL`: legacy consolidated tariff parquet URL used when `TARIFF_SOURCE_MODE=consolidated`. Defaults to `http://localhost:8020/d/tariffs.parquet`.
@@ -66,7 +66,7 @@ This app now requires a Node.js Next server for the API route and cache; it is n
 The first map/station request loads all sources. Each running server process then refreshes
 the shared dataset in the background every 5 minutes by default; browser requests reuse
 that cache. Concurrent loads are deduplicated and refresh attempts, including retries after
-failure, are spaced by at least the configured interval. Open Data tariff errors keep the
+failure, are spaced by at least the configured interval. In `opendata` or `combined` mode, tariff loading errors keep the
 previous complete dataset; an initial failure returns an error until a later attempt succeeds.
 The cache is in memory: restarts trigger a new initial load, and each server instance has its
 own refresh cycle. This interval controls dataviz downloads, not upstream database updates.

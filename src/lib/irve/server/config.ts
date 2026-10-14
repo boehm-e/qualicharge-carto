@@ -8,7 +8,7 @@ export const DYNAMIC_STATUS_FRESHNESS_MAX_AGE_HOURS = 24;
 export const cacheOptions: RequestInit = { cache: "no-store" };
 
 export type IRVEDataSource = "datagouv" | "opendata";
-export type TariffSourceMode = "opendata" | "local-files" | "consolidated";
+export type TariffSourceMode = "combined" | "opendata" | "local-files" | "consolidated";
 
 export function getIRVEDataSource(): IRVEDataSource {
   const source = process.env.IRVE_DATA_SOURCE || DEFAULT_IRVE_DATA_SOURCE;
@@ -24,11 +24,11 @@ export function getTariffParquetDir() {
 }
 
 export function getTariffSourceMode(): TariffSourceMode {
-  const mode = process.env.TARIFF_SOURCE_MODE || "opendata";
-  if (mode === "opendata" || mode === "local-files" || mode === "consolidated") {
+  const mode = process.env.TARIFF_SOURCE_MODE || "combined";
+  if (mode === "combined" || mode === "opendata" || mode === "local-files" || mode === "consolidated") {
     return mode;
   }
-  throw new Error(`Invalid TARIFF_SOURCE_MODE "${mode}". Expected "opendata", "local-files" or "consolidated".`);
+  throw new Error(`Invalid TARIFF_SOURCE_MODE "${mode}". Expected "combined", "opendata", "local-files" or "consolidated".`);
 }
 
 export function getConsolidatedTariffUrl() {

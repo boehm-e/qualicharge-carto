@@ -42,10 +42,15 @@ describe("getIRVEDataSource", () => {
 });
 
 describe("getTariffSourceMode", () => {
-  it("defaults to opendata", () => {
+  it("defaults to combined", () => {
     delete process.env.TARIFF_SOURCE_MODE;
 
-    expect(getTariffSourceMode()).toBe("opendata");
+    expect(getTariffSourceMode()).toBe("combined");
+  });
+
+  it.each(["combined", "opendata"])("supports %s explicitly", (mode) => {
+    process.env.TARIFF_SOURCE_MODE = mode;
+    expect(getTariffSourceMode()).toBe(mode);
   });
 
   it("supports local files explicitly", () => {
