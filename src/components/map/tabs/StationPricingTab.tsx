@@ -66,7 +66,6 @@ export function StationPricingTab({ station, mapPricingSummary }: StationPricing
           <Card
             key={tariff.id}
             title={getTariffCardTitle(entry, sortedTariffs.length)}
-            // title={`Tarif : "${getTariffDisplayId(tariff)}"${getTariffVersionDate(tariff) ? ` version du ${getTariffVersionDate(tariff)}` : ""}`}
             end={
               <div className="irve-tariff-reader">
                 {validityText ? (
