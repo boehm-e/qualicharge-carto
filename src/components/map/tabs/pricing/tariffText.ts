@@ -92,6 +92,14 @@ export function formatPdcPower(power: number) {
 }
 
 export function getTariffCardTitle(entry: ApplicableTariffEntry, tariffCount: number) {
+  const frenchText = entry.tariff.parsed?.tariff_alt_text
+    ?.find(({ language, text }) => language === "fr" && text?.trim())
+    ?.text?.trim();
+
+  if (frenchText) {
+    return frenchText;
+  }
+
   if (tariffCount < 2 && entry.pdcs.length < 2) {
     return "Tarif";
   }
