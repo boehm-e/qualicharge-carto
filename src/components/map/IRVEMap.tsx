@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Badge } from "@codegouvfr/react-dsfr/Badge";
 import { Button } from "@codegouvfr/react-dsfr/Button";
 import { SegmentedControl, type SegmentedControlProps } from "@codegouvfr/react-dsfr/SegmentedControl";
@@ -8,6 +8,7 @@ import { SegmentedControl, type SegmentedControlProps } from "@codegouvfr/react-
 import { useMapFiltersState } from "@/hooks/useMapFiltersState";
 import { useIRVEData } from "@/hooks/useIRVEData";
 import { useStationDetails } from "@/hooks/useStationDetails";
+import { useMapUrlState } from "@/hooks/useMapUrlState";
 import {
   getHeatmapDefinition,
   SERVICE_HEATMAPS,
@@ -19,7 +20,6 @@ import {
   type MapDisplayMode,
 } from "@/lib/irve/mapModes";
 import { isModalDismissed, MODAL_DISMISSAL_KEYS } from "@/lib/modal-preferences";
-import type { IRVEMapStation } from "@/types/irve-runtime";
 import { matchesStationFilters } from "@/lib/irve/mapFilters";
 import { LoadingOverlay } from "./LoadingOverlay";
 import { MapAnalysisPanel } from "./MapAnalysisPanel";
@@ -33,21 +33,15 @@ import "leaflet/dist/leaflet.css";
 import "leaflet-defaulticon-compatibility/dist/leaflet-defaulticon-compatibility.css";
 import "leaflet-defaulticon-compatibility";
 
-const hostWebsiteUrl = process.env.NEXT_PUBLIC_HOST_WEBSITE_URL?.trim();
-
 export default function IRVEMap() {
   const { stations, loadState } = useIRVEData();
+  const { state: urlState, updateState, setFilters } = useMapUrlState();
   const [isFiltersOpen, setIsFiltersOpen] = useState(false);
   const [isHeatmapPanelOpen, setIsHeatmapPanelOpen] = useState(false);
-  const [selectedStation, setSelectedStation] = useState<IRVEMapStation | null>(null);
-  const selectedStationKey = selectedStation?.station_key ?? null;
-  const {
-    station: selectedStationDetails,
-    isLoading: isStationDetailsLoading,
-    error: stationDetailsError,
-  } = useStationDetails(selectedStationKey);
-  const [mapDisplayMode, setMapDisplayMode] = useState<MapDisplayMode>("markers");
-  const [onlyStationsWithPrice, setOnlyStationsWithPrice] = useState(true);
+  const mapDisplayMode = urlState.mode;
+  const onlyStationsWithPrice = urlState.onlyStationsWithPrice;
+  const setMapDisplayMode = (mode: MapDisplayMode) => updateState({ mode });
+  const setOnlyStationsWithPrice = (value: boolean) => updateState({ onlyStationsWithPrice: value });
   const {
     filters,
     itineranceInputValue,
@@ -58,7 +52,7 @@ export default function IRVEMap() {
     setAccess,
     togglePower,
     toggleConnector,
-  } = useMapFiltersState();
+  } = useMapFiltersState(urlState.filters, setFilters);
 
   const mapModes = useMemo(() => buildMapModes(SERVICE_HEATMAPS), []);
   const activeMode = useMemo(
@@ -132,17 +126,24 @@ export default function IRVEMap() {
     [activeHeatmapMode]
   );
 
-  const visibleSelectedStation = useMemo(() => {
-    if (!selectedStation) {
-      return null;
-    }
+  const visibleSelectedStation = useMemo(
+    () => filteredStations.find((station) => station.station_key === urlState.stationKey) ?? null,
+    [filteredStations, urlState.stationKey],
+  );
+  const {
+    station: selectedStationDetails,
+    isLoading: isStationDetailsLoading,
+    error: stationDetailsError,
+  } = useStationDetails(visibleSelectedStation?.station_key ?? null);
 
-    return filteredStations.some(
-      (station) => station.station_key === selectedStation.station_key
-    )
-      ? selectedStation
-      : null;
-  }, [filteredStations, selectedStation]);
+  useEffect(() => {
+    // Wait for both the dataset and the debounced search before deciding that a
+    // linked station is unavailable. Otherwise a shared link loses its selection.
+    if (loadState.status === "done" && urlState.stationKey && !visibleSelectedStation &&
+        filters.itineranceQuery === urlState.filters.itineranceQuery.trim()) {
+      updateState({ stationKey: null });
+    }
+  }, [loadState.status, urlState.stationKey, urlState.filters.itineranceQuery, filters.itineranceQuery, visibleSelectedStation, updateState]);
   const hasOpenPanel = isFiltersOpen || isHeatmapPanelOpen || visibleSelectedStation !== null;
 
   return (
@@ -263,7 +264,7 @@ export default function IRVEMap() {
         onStationSelect={(station) => {
           setIsFiltersOpen(false);
           setIsHeatmapPanelOpen(false);
-          setSelectedStation(station);
+          updateState({ stationKey: station?.station_key ?? null });
         }}
       />
 
@@ -273,7 +274,9 @@ export default function IRVEMap() {
         isLoading={Boolean(visibleSelectedStation) && isStationDetailsLoading}
         error={visibleSelectedStation ? stationDetailsError : null}
         isOpen={visibleSelectedStation !== null}
-        onClose={() => setSelectedStation(null)}
+        onClose={() => updateState({ stationKey: null })}
+        selectedTabId={urlState.stationTab}
+        onTabChange={(stationTab) => updateState({ stationTab })}
       />
 
       <LoadingOverlay loadState={loadState} />

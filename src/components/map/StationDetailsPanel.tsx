@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 import { Alert } from "@codegouvfr/react-dsfr/Alert";
 import { Tabs } from "@codegouvfr/react-dsfr/Tabs";
 
@@ -16,7 +16,7 @@ import { StationConnectorsTab } from "./tabs/StationConnectorsTab";
 import { StationDetailsTab } from "./tabs/StationDetailsTab";
 import { StationEssentialTab } from "./tabs/StationEssentialTab";
 import { StationPricingTab } from "./tabs/StationPricingTab";
-import { getConnectorStatusItems, type StationTabId } from "./tabs/shared";2
+import { getConnectorStatusItems, type StationTabId } from "./tabs/shared";
 
 
 export interface StationDetailsPanelProps {
@@ -26,6 +26,8 @@ export interface StationDetailsPanelProps {
   error: string | null;
   isOpen: boolean;
   onClose: () => void;
+  selectedTabId: StationTabId;
+  onTabChange: (tab: StationTabId) => void;
 }
 
 export function StationDetailsPanel({
@@ -35,9 +37,10 @@ export function StationDetailsPanel({
   error,
   isOpen,
   onClose,
+  selectedTabId,
+  onTabChange,
 }: StationDetailsPanelProps) {
   const { copiedKey, copy, reset } = useCopyToClipboard();
-  const [selectedTabId, setSelectedTabId] = useState<StationTabId>("essentiel");
   const panoramaPicture = usePanoramaPicture(station?.coordonneesXY);
   const paymentTags = useMemo(() => (station ? getPaymentTags(station) : []), [station]);
   const sections = useMemo(() => (station ? buildSections(station) : []), [station]);
@@ -103,7 +106,7 @@ export function StationDetailsPanel({
         <Tabs
           className="irve-sidepanel__tabs"
           selectedTabId={selectedTabId}
-          onTabChange={(tabId) => setSelectedTabId(tabId as StationTabId)}
+          onTabChange={(tabId) => onTabChange(tabId as StationTabId)}
           tabs={[
             { tabId: "essentiel", label: "Essentiel", iconId: "fr-icon-information-line" },
              { tabId: "connecteurs", label: "Connecteurs", iconId: "fr-icon-flashlight-line" },

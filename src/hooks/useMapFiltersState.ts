@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo } from "react";
 
 import {
   DEFAULT_MAP_FILTERS,
@@ -19,63 +19,48 @@ function toggleListValue<T extends string>(items: T[], value: T) {
     : [...items, value];
 }
 
-export function useMapFiltersState() {
-  const [filters, setFilters] = useState<MapFiltersState>(DEFAULT_MAP_FILTERS);
-  const [itineranceInputValue, setItineranceInputValue] = useState(DEFAULT_MAP_FILTERS.itineranceQuery);
-  const [selectedOperators, setSelectedOperators] = useState<string[]>(DEFAULT_MAP_FILTERS.selectedOperators);
-
+export function useMapFiltersState(
+  values: MapFiltersState,
+  setFilters: (update: (current: MapFiltersState) => MapFiltersState) => void,
+) {
+  const itineranceInputValue = values.itineranceQuery;
   const debouncedItineranceQuery = useDebouncedValue(itineranceInputValue.trim(), SEARCH_DEBOUNCE_MS);
-
-  useEffect(() => {
-    startTransition(() => {
-      setFilters((current) =>
-        current.itineranceQuery === debouncedItineranceQuery
-          ? current
-          : { ...current, itineranceQuery: debouncedItineranceQuery }
-      );
-    });
-  }, [debouncedItineranceQuery]);
-
-  useEffect(() => {
-    startTransition(() => {
-      setFilters((current) =>
-        current.selectedOperators === selectedOperators
-          ? current
-          : { ...current, selectedOperators }
-      );
-    });
-  }, [selectedOperators]);
+  const filters = useMemo(() => ({ ...values, itineranceQuery: debouncedItineranceQuery }), [values, debouncedItineranceQuery]);
+  const setItineranceInputValue = useCallback((itineranceQuery: string) => {
+    setFilters((current) => ({ ...current, itineranceQuery }));
+  }, [setFilters]);
+  const setSelectedOperators = useCallback((selectedOperators: string[]) => {
+    setFilters((current) => ({ ...current, selectedOperators }));
+  }, [setFilters]);
 
   const resetFilters = useCallback(() => {
-    setItineranceInputValue(DEFAULT_MAP_FILTERS.itineranceQuery);
-    setSelectedOperators(DEFAULT_MAP_FILTERS.selectedOperators);
-    setFilters(DEFAULT_MAP_FILTERS);
-  }, []);
+    setFilters(() => DEFAULT_MAP_FILTERS);
+  }, [setFilters]);
 
   const setAccess = useCallback((access: AccessFilter) => {
     setFilters((current) => ({ ...current, access }));
-  }, []);
+  }, [setFilters]);
 
   const togglePower = useCallback((value: PowerFilterId) => {
     setFilters((current) => ({
       ...current,
       power: toggleListValue(current.power, value),
     }));
-  }, []);
+  }, [setFilters]);
 
   const toggleConnector = useCallback((value: MapFiltersState["connectors"][number]) => {
     setFilters((current) => ({
       ...current,
       connectors: toggleListValue(current.connectors, value),
     }));
-  }, []);
+  }, [setFilters]);
 
   const activeFilterCount = useMemo(() => getActiveFilterCount(filters), [filters]);
 
   return {
     filters,
     itineranceInputValue,
-    selectedOperators,
+    selectedOperators: values.selectedOperators,
     activeFilterCount,
     setItineranceInputValue,
     setSelectedOperators,

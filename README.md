@@ -18,6 +18,32 @@ Open [http://localhost:3000](http://localhost:3000) with your browser to see the
 
 The map data is served by the Next.js API route at `/api/irve/points`. The first request warms an in-memory server cache by fetching and consolidating the configured static and dynamic sources; later requests reuse that cached payload while the backend refreshes it periodically. This endpoint returns compact map features only, and full station details are loaded on demand through `/api/irve/stations/[stationKey]`.
 
+## Shareable map URLs
+
+The URL fragment preserves the map position, display mode, open station and its tab,
+and all active filters. Copy the URL to reopen the same view, including after a reload.
+Changes replace the current history entry; navigating to another fragment (including
+Back/Forward) restores its state. Existing links containing only `lat`, `lng` and `z`
+remain supported.
+
+For example:
+
+```text
+/#lat=48.87545&lng=2.35469&z=16&station=FRELCP12954429&tab=tarification&mode=tarification&connector=ccs&operator=Electra
+```
+
+- `station`: station key; closing the panel removes it and `tab`.
+- `tab`: `essentiel` (default), `connecteurs`, `acces`, `tarification`, or `details`.
+- `mode`: `disponibilite` (default), `tarification`, or `capacite-totale`.
+  The original `markers`, `pricing`, and `plugCount` values remain accepted as aliases.
+- `priced=0`: also show stations without a price in pricing mode (default: priced stations only).
+- Filters: `access=free|restricted`, repeated `power=ultraLevel2|ultraLevel1|veryFast`,
+  repeated `connector=type2|ccs|chademo|ef`, `q` for station/PDC search, and repeated
+  `operator` for operator/developer names. Values use standard URL encoding.
+
+Default filters and the default tab are omitted. Invalid options fall back to defaults; unavailable or
+filtered-out stations are closed once the dataset and search filters have loaded.
+
 ## Data Environment
 
 The IRVE static and dynamic source is selected with:

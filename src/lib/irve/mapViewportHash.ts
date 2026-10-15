@@ -68,17 +68,23 @@ export function parseMapViewportHash(hash: string): MapViewportHashState | null 
   };
 }
 
-export function formatMapViewportHash({ center, zoom }: MapViewportHashState) {
+export function formatMapViewportHash({ center, zoom }: MapViewportHashState, currentHash = "") {
   const [lat, lng] = center;
-  return `#lat=${formatCoordinate(lat)}&lng=${formatCoordinate(lng)}&z=${formatZoom(zoom)}`;
+  const params = new URLSearchParams(currentHash.replace(/^#/, ""));
+  for (const alias of ["latitude", "lon", "longitude", "zoom"]) params.delete(alias);
+  params.set("lat", formatCoordinate(lat));
+  params.set("lng", formatCoordinate(lng));
+  params.set("z", formatZoom(zoom));
+  return `#${params}`;
 }
 
-export function replaceMapViewportHash(state: MapViewportHashState) {
+export const MAP_HASH_CHANGE_EVENT = "qualicharge:map-hash-change";
+
+export function replaceMapHash(nextHash: string) {
   if (typeof window === "undefined") {
     return;
   }
 
-  const nextHash = formatMapViewportHash(state);
   if (window.location.hash === nextHash) {
     return;
   }
@@ -88,4 +94,11 @@ export function replaceMapViewportHash(state: MapViewportHashState) {
     "",
     `${window.location.pathname}${window.location.search}${nextHash}`
   );
+  window.dispatchEvent(new Event(MAP_HASH_CHANGE_EVENT));
+}
+
+export function replaceMapViewportHash(state: MapViewportHashState) {
+  if (typeof window !== "undefined") {
+    replaceMapHash(formatMapViewportHash(state, window.location.hash));
+  }
 }

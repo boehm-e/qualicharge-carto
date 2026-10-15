@@ -128,8 +128,10 @@ export function MapViewport({
 
   useEffect(() => {
     window.addEventListener("hashchange", applyHashViewport);
+    window.addEventListener("popstate", applyHashViewport);
     return () => {
       window.removeEventListener("hashchange", applyHashViewport);
+      window.removeEventListener("popstate", applyHashViewport);
     };
   }, [applyHashViewport]);
 
