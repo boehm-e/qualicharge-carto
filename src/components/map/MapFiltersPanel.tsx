@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Accordion } from "@codegouvfr/react-dsfr/Accordion";
 import { Badge } from "@codegouvfr/react-dsfr/Badge";
 import { Button } from "@codegouvfr/react-dsfr/Button";
@@ -8,6 +8,10 @@ import { Card } from "@codegouvfr/react-dsfr/Card";
 import { Checkbox } from "@codegouvfr/react-dsfr/Checkbox";
 import { Input } from "@codegouvfr/react-dsfr/Input";
 import { SegmentedControl } from "@codegouvfr/react-dsfr/SegmentedControl";
+import { ToggleSwitch } from "@codegouvfr/react-dsfr/ToggleSwitch";
+import { Alert } from "@codegouvfr/react-dsfr/Alert";
+import { DATA_QUALITY_OPTIONS, getDataQuality, type DataQuality } from "@/lib/irve/dataQuality";
+import type { IRVEMapStation } from "@/types/irve-runtime";
 
 import {
   CONNECTOR_FILTER_OPTIONS,
@@ -34,6 +38,11 @@ interface MapFiltersPanelProps {
   onToggleConnector: (value: typeof CONNECTOR_FILTER_OPTIONS[number]["id"]) => void;
   onItineranceQueryChange: (value: string) => void;
   onSelectedOperatorsChange: (value: string[]) => void;
+  onQualitiesChange: (value: DataQuality[]) => void;
+  qualityStations: IRVEMapStation[];
+  externalLoading: boolean;
+  externalError: string | null;
+  onExternalRetry: () => void;
 }
 
 interface CheckboxOption {
@@ -136,7 +145,17 @@ export function MapFiltersPanel({
   onToggleConnector,
   onItineranceQueryChange,
   onSelectedOperatorsChange,
+  onQualitiesChange,
+  qualityStations,
+  externalLoading,
+  externalError,
+  onExternalRetry,
 }: MapFiltersPanelProps) {
+  const qualityCounts = useMemo(() => DATA_QUALITY_OPTIONS.map(({ id }) => {
+    const stations = qualityStations.filter((station) => getDataQuality(station) === id);
+    return { id, stations: stations.length, pdcs: stations.reduce((sum, station) => sum + station.pdc_count, 0) };
+  }), [qualityStations]);
+  const qualities = filters.qualities ?? ["qualicharge"];
   return (
     <MapSidePanel
       id="map-filters"
@@ -147,6 +166,39 @@ export function MapFiltersPanel({
       title="Filtres"
       subtitle="Affinez les stations visibles sur la carte et dans les clusters."
     >
+      <Card
+        title="Qualité et origine des données"
+        titleAs="h3"
+        size="small"
+        border
+        end={
+          <div className="irve-quality-controls">
+            {DATA_QUALITY_OPTIONS.map((option, index) => (
+              <div key={option.id} className="irve-quality-controls__item" style={{ borderLeftColor: option.color }}>
+                <ToggleSwitch
+                  label={option.label}
+                  inputTitle={`Afficher ${option.label}`}
+                  labelPosition="left"
+                  checked={qualities.includes(option.id)}
+                  onChange={(checked) => onQualitiesChange(checked ? [...qualities, option.id] : qualities.filter((value) => value !== option.id))}
+                  helperText={option.description}
+                />
+                <small>{qualityCounts[index].stations > 0
+                  ? `${qualityCounts[index].stations.toLocaleString("fr-FR")} stations · ${qualityCounts[index].pdcs.toLocaleString("fr-FR")} PDC chargés`
+                  : option.id === "qualicharge" ? "Chargement de QualiCharge…" : "Chargées à la première activation"}</small>
+              </div>
+            ))}
+            <p className="fr-text--sm">Les couches externes incluent toutes les puissances. Leur disponibilité en temps réel est inconnue. Les autres filtres restent applicables.</p>
+            {mapDisplayMode === "pricing" && <p className="fr-text--sm">Les stations sans prix sont masquées si l’option « Stations avec prix seulement » est active dans les informations de la vue.</p>}
+            {externalLoading && <p role="status">Chargement des deux fichiers externes…</p>}
+            {externalError && <>
+              <Alert small severity="warning" title="Données externes indisponibles" description={externalError} />
+              <Button size="small" priority="secondary" onClick={onExternalRetry}>Réessayer</Button>
+            </>}
+          </div>
+        }
+      />
+
       <Card
         title="Résultats visibles"
         titleAs="h3"

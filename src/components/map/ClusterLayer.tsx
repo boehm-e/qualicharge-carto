@@ -6,10 +6,11 @@ import { Marker, useMap } from "react-leaflet";
 import L from "leaflet";
 import type SuperclusterType from "supercluster";
 
-import type { IRVEClusterOrPoint, IRVEMapStation, IRVEPointProperties } from "@/types/irve-runtime";
+import type { IRVEClusterOrPoint, IRVEMapStation, IRVEPointProperties, IRVEClusterAggregates } from "@/types/irve-runtime";
 import { isClusterFeature } from "@/hooks/useMapClusters";
 import type { MarkerDisplayMode } from "@/lib/irve/mapModes";
 import { getStationRecencyRanks } from "@/lib/irve/markerOrder";
+import { DATA_QUALITY_OPTIONS, getDataQuality, getDataQualityOption, type QualityCounts } from "@/lib/irve/dataQuality";
 
 const clusterIconCache = new Map<number, L.DivIcon>();
 const pointIconCache = new Map<string, DivIcon>();
@@ -24,8 +25,20 @@ interface MarkerVisualContent {
 
 type MarkerContentBuilder = (station: IRVEMapStation) => MarkerVisualContent;
 
-function getClusterIcon(count: number): L.DivIcon {
+function getClusterIcon(count: number, qualities?: QualityCounts): L.DivIcon {
   const size = count < 10 ? 36 : count < 100 ? 44 : count < 1000 ? 52 : 62;
+  if (qualities && (qualities.externe > 0 || qualities.incomplete > 0)) {
+    let from = 0;
+    const stops = DATA_QUALITY_OPTIONS.map(({ id, color }) => {
+      const start = from;
+      from += (qualities[id] / count) * 100;
+      return `${color} ${start}% ${from}%`;
+    });
+    return L.divIcon({
+      html: `<div class="irve-cluster irve-cluster--quality" style="width:${size}px;height:${size}px;background:conic-gradient(${stops.join(",")})"><span>${count > 9999 ? "10k+" : count}</span></div>`,
+      className: "", iconSize: [size, size], iconAnchor: [size / 2, size / 2],
+    });
+  }
 
   const cached = clusterIconCache.get(size);
   if (cached) {
@@ -116,12 +129,12 @@ const markerContentBuilders: Record<MarkerDisplayMode, MarkerContentBuilder> = {
 
     return {
       primaryLabel: getPointPowerLabel(station.summary.max_power),
-      secondaryLabel: getPointPlugsLabel(
+      secondaryLabel: getDataQuality(station) !== "qualicharge" ? "N/D" : getPointPlugsLabel(
         station.dynamic_summary.available_count,
         station.dynamic_summary.pdcs_with_dynamic_count
       ),
-      toneColor: tone.bg,
-      primaryTextColor: tone.text,
+      toneColor: getDataQuality(station) !== "qualicharge" ? getDataQualityOption(station).color : tone.bg,
+      primaryTextColor: getDataQuality(station) !== "qualicharge" ? "#ffffff" : tone.text,
       secondaryTextColor: "#334155",
     };
   },
@@ -190,7 +203,7 @@ function getPointIcon(
 
 interface ClusterLayerProps {
   clusters: IRVEClusterOrPoint[];
-  supercluster: SuperclusterType<IRVEPointProperties, Record<string, never>>;
+  supercluster: SuperclusterType<IRVEPointProperties, IRVEClusterAggregates>;
   displayMode?: MarkerDisplayMode;
   selectedStationId?: string | null;
   onStationSelect?: (station: IRVEPointProperties["row"]) => void;
@@ -223,7 +236,8 @@ export function ClusterLayer({
           <Marker
             key={`cluster-${cluster_id}`}
             position={[lat, lng]}
-            icon={getClusterIcon(point_count)}
+            icon={getClusterIcon(point_count, feature.properties.quality_counts)}
+            title={feature.properties.quality_counts ? DATA_QUALITY_OPTIONS.map(({ id, label }) => `${label} : ${feature.properties.quality_counts?.[id] ?? 0} stations`).join(" · ") : `${point_count} stations`}
             zIndexOffset={point_count}
             eventHandlers={{
               click: () => {
@@ -250,12 +264,19 @@ export function ClusterLayer({
       const p = feature.properties.row;
       const isSelected = p.station_key === selectedStationId;
       const markerContent = getMarkerContent(p);
+      const quality = getDataQuality(p);
+      if (quality !== "qualicharge" && displayMode === "pricing") {
+        markerContent.toneColor = getDataQualityOption(p).color;
+        markerContent.primaryTextColor = "#ffffff";
+      }
       const recencyZIndex = (recencyRanks.get(p.station_key) ?? 0) * MARKER_Z_INDEX_STEP;
 
       return (
         <Marker
           key={`point-${feature.id ?? feature.properties.id}`}
           position={[lat, lng]}
+          title={`${p.nom_station} · ${getDataQualityOption(p).description}${quality !== "qualicharge" ? " · Disponibilité inconnue" : ""}`}
+          alt={`${p.nom_station} · ${getDataQualityOption(p).label}`}
           icon={getPointIcon(
             markerContent.primaryLabel,
             markerContent.secondaryLabel,
@@ -285,7 +306,7 @@ export function ClusterLayer({
         />
       );
     });
-  }, [clusters, getMarkerContent, map, selectedStationId, supercluster, onStationSelect]);
+  }, [clusters, getMarkerContent, displayMode, map, selectedStationId, supercluster, onStationSelect]);
 
   return <>{elements}</>;
 }

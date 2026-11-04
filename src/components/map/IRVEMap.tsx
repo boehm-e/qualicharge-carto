@@ -9,6 +9,7 @@ import { useMapFiltersState } from "@/hooks/useMapFiltersState";
 import { useIRVEData } from "@/hooks/useIRVEData";
 import { useStationDetails } from "@/hooks/useStationDetails";
 import { useMapUrlState } from "@/hooks/useMapUrlState";
+import { useExternalIRVEData } from "@/hooks/useExternalIRVEData";
 import {
   getHeatmapDefinition,
   SERVICE_HEATMAPS,
@@ -34,8 +35,11 @@ import "leaflet-defaulticon-compatibility/dist/leaflet-defaulticon-compatibility
 import "leaflet-defaulticon-compatibility";
 
 export default function IRVEMap() {
-  const { stations, loadState } = useIRVEData();
+  const { stations: primaryStations, loadState } = useIRVEData();
   const { state: urlState, updateState, setFilters } = useMapUrlState();
+  const needsExternal = (urlState.filters.qualities ?? []).some((value) => value !== "qualicharge");
+  const external = useExternalIRVEData(needsExternal);
+  const stations = useMemo(() => [...primaryStations, ...external.stations ?? []], [primaryStations, external.stations]);
   const [isFiltersOpen, setIsFiltersOpen] = useState(false);
   const [isHeatmapPanelOpen, setIsHeatmapPanelOpen] = useState(false);
   const mapDisplayMode = urlState.mode;
@@ -139,11 +143,11 @@ export default function IRVEMap() {
   useEffect(() => {
     // Wait for both the dataset and the debounced search before deciding that a
     // linked station is unavailable. Otherwise a shared link loses its selection.
-    if (loadState.status === "done" && urlState.stationKey && !visibleSelectedStation &&
+    if (loadState.status === "done" && !external.isLoading && !external.error && urlState.stationKey && !visibleSelectedStation &&
         filters.itineranceQuery === urlState.filters.itineranceQuery.trim()) {
       updateState({ stationKey: null });
     }
-  }, [loadState.status, urlState.stationKey, urlState.filters.itineranceQuery, filters.itineranceQuery, visibleSelectedStation, updateState]);
+  }, [loadState.status, external.isLoading, external.error, urlState.stationKey, urlState.filters.itineranceQuery, filters.itineranceQuery, visibleSelectedStation, updateState]);
   const hasOpenPanel = isFiltersOpen || isHeatmapPanelOpen || visibleSelectedStation !== null;
 
   return (
@@ -254,7 +258,21 @@ export default function IRVEMap() {
         onToggleConnector={toggleConnector}
         onItineranceQueryChange={setItineranceInputValue}
         onSelectedOperatorsChange={setSelectedOperators}
+        onQualitiesChange={(qualities) => setFilters((current) => ({ ...current, qualities }))}
+        qualityStations={stations}
+        externalLoading={external.isLoading}
+        externalError={external.error}
+        onExternalRetry={external.retry}
       />
+
+      <div className="irve-quality-legend" aria-label="Qualité des données affichées">
+        {urlState.filters.qualities?.length === 0 && <span>Aucune couche affichée</span>}
+        {(urlState.filters.qualities ?? ["qualicharge"]).includes("qualicharge") && <span><i style={{ background: "#3b82f6" }} />QualiCharge</span>}
+        {(urlState.filters.qualities ?? []).includes("externe") && <span><i style={{ background: "#a55800" }} />Hors QualiCharge</span>}
+        {(urlState.filters.qualities ?? []).includes("incomplete") && <span><i style={{ background: "#6b7280" }} />À vérifier</span>}
+        {external.isLoading && <span role="status">Chargement des données externes…</span>}
+        {needsExternal && external.error && <button onClick={() => setIsFiltersOpen(true)}>Données externes indisponibles · voir les filtres</button>}
+      </div>
 
       <MapViewport
         stations={filteredStations}

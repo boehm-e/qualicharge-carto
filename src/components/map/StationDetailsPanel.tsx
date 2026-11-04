@@ -3,6 +3,7 @@
 import { useEffect, useMemo } from "react";
 import { Alert } from "@codegouvfr/react-dsfr/Alert";
 import { Tabs } from "@codegouvfr/react-dsfr/Tabs";
+import { getDataQuality, getDataQualityOption } from "@/lib/irve/dataQuality";
 
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import { usePanoramaPicture } from "@/hooks/usePanoramaPicture";
@@ -45,6 +46,8 @@ export function StationDetailsPanel({
   const paymentTags = useMemo(() => (station ? getPaymentTags(station) : []), [station]);
   const sections = useMemo(() => (station ? buildSections(station) : []), [station]);
   const connectorStatusItems = useMemo(() => (station ? getConnectorStatusItems(station) : []), [station]);
+  const quality = getDataQualityOption(previewStation ?? station ?? {});
+  const isExternal = getDataQuality(previewStation ?? station ?? {}) !== "qualicharge";
 
   useEffect(() => {
     reset();
@@ -88,6 +91,11 @@ export function StationDetailsPanel({
       headerPicture={panoramaPicture?.imageUrl}
       headerPictureHref={panoramaHref}
     >
+      <div className="irve-station-quality" style={{ borderLeftColor: quality.color }}>
+        <strong>{quality.description}</strong>
+        {isExternal && <p>Disponibilité en temps réel inconnue. Les informations proviennent d’un fichier externe et ne sont pas suivies par QualiCharge.</p>}
+        {station?.missing_fields?.length ? <p>Certains champs ne sont pas renseignés dans le fichier source. Les informations affichées sont à vérifier.</p> : null}
+      </div>
       {error ? (
         <Alert
           severity="error"

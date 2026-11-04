@@ -1,10 +1,12 @@
 import { ConditionAcces } from "@/types/irve";
 import type { IRVEMapStation } from "@/types/irve-runtime";
+import { getDataQuality, type DataQuality } from "./dataQuality";
 
 export type PowerFilterId = "ultraLevel2" | "ultraLevel1" | "veryFast";
 export type AccessFilter = "all" | "free" | "restricted";
 
 export interface MapFiltersState {
+  qualities?: DataQuality[];
   access: AccessFilter;
   power: PowerFilterId[];
   connectors: Array<"type2" | "ccs" | "chademo" | "ef">;
@@ -13,6 +15,7 @@ export interface MapFiltersState {
 }
 
 export const DEFAULT_MAP_FILTERS: MapFiltersState = {
+  qualities: ["qualicharge"],
   access: "all",
   power: [],
   connectors: [],
@@ -71,6 +74,9 @@ function matchesPower(power: number, filterId: PowerFilterId) {
 
 export function getActiveFilterCount(filters: MapFiltersState) {
   let count = 0;
+  const qualities = filters.qualities ?? ["qualicharge"];
+  count += qualities.filter((quality) => quality !== "qualicharge").length;
+  if (!qualities.includes("qualicharge")) count++;
 
   if (filters.access !== "all") count += 1;
   count += filters.power.length;
@@ -85,6 +91,7 @@ export function matchesStationFilters(
   station: IRVEMapStation,
   filters: MapFiltersState
 ) {
+  if (!(filters.qualities ?? ["qualicharge"]).includes(getDataQuality(station))) return false;
   if (filters.access === "free" && station.condition_acces !== ConditionAcces.ACCESS_LIBRE) {
     return false;
   }

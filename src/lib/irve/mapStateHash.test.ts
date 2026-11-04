@@ -16,6 +16,7 @@ describe("shared map state", () => {
       stationKey: "FR*TEST/P1", stationTab: "tarification", mode: "pricing",
       onlyStationsWithPrice: false,
       filters: {
+        qualities: ["qualicharge"],
         access: "restricted", power: ["ultraLevel2", "veryFast"], connectors: ["ccs", "chademo"],
         itineranceQuery: "FR*TEST + 1", selectedOperators: ["Énergie & Co", "A,B / C"],
       },
@@ -62,5 +63,14 @@ describe("shared map state", () => {
     expect(parseMapStateHash(`#mode=${label}`).mode).toBe(mode);
     const hash = formatMapStateHash({ ...parseMapStateHash(""), mode });
     expect(new URLSearchParams(hash.slice(1)).get("mode")).toBe(label);
+  });
+
+  it("shares selected quality layers, including disabling every layer", () => {
+    const state = parseMapStateHash("#qualite=externe&qualite=incomplete");
+    expect(state.filters.qualities).toEqual(["externe", "incomplete"]);
+    expect(parseMapStateHash(formatMapStateHash(state))).toEqual(state);
+    expect(parseMapStateHash("#qualite=aucune").filters.qualities).toEqual([]);
+    expect(parseMapStateHash(formatMapStateHash(parseMapStateHash("#qualite=aucune"))).filters.qualities).toEqual([]);
+    expect(parseMapStateHash("#qualite=invalid").filters.qualities).toEqual(["qualicharge"]);
   });
 });

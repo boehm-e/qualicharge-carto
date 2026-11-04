@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { BBox } from "geojson";
 import type SuperclusterType from "supercluster";
+import { getDataQuality } from "@/lib/irve/dataQuality";
 import Supercluster from "supercluster";
 import type { Map as LeafletMap } from "leaflet";
 
@@ -11,6 +12,7 @@ import type {
   IRVEClusterOrPoint,
   IRVEMapStation,
   IRVEPointProperties,
+  IRVEClusterAggregates,
 } from "@/types/irve-runtime";
 
 type ClusterPoint = SuperclusterType.PointFeature<IRVEPointProperties>;
@@ -43,10 +45,18 @@ export function useMapClusters(stations: IRVEMapStation[]) {
   const [zoom, setZoom] = useState(6);
 
   const index = useMemo(() => {
-    const supercluster = new Supercluster<IRVEPointProperties, Record<string, never>>({
+    const supercluster = new Supercluster<IRVEPointProperties, IRVEClusterAggregates>({
       radius: 100,
       maxZoom: 17,
       minPoints: 1,
+      map: (props) => ({ quality_counts: {
+        qualicharge: getDataQuality(props.row) === "qualicharge" ? 1 : 0,
+        externe: getDataQuality(props.row) === "externe" ? 1 : 0,
+        incomplete: getDataQuality(props.row) === "incomplete" ? 1 : 0,
+      } }),
+      reduce: (accumulated, props) => {
+        for (const quality of ["qualicharge", "externe", "incomplete"] as const) accumulated.quality_counts[quality] += props.quality_counts[quality];
+      },
     });
 
     const features = new Array<ClusterPoint>(stations.length);

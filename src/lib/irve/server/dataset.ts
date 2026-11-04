@@ -66,5 +66,5 @@ export async function loadIRVEDataset() {
     }
   }
 
-  return { stations, stationsByKey };
+  return { stations, stationsByKey, applicableTariffs };
 }

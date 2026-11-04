@@ -46,6 +46,56 @@ filtered-out stations are closed once the dataset and search filters have loaded
 
 ## Data Environment
 
+### Local external IRVE layers
+
+The filters provide three independently selectable quality/origin layers. QualiCharge
+is enabled by default; the two external layers are opt-in. Selection is shared in the
+URL with repeated `qualite=qualicharge|externe|incomplete` values (`qualite=aucune`
+disables all layers).
+
+Place these snapshots in `data/external-irve/` (ignored by Git), or set
+`IRVE_EXTERNAL_DATA_DIR` to another server-side directory containing both files:
+
+- `IRVE_hors_qualicharge.parquet`: conformant external records, amber markers.
+- `IRVE_hors_qualicharge_non_integre.parquet`: non-conformant/potentially incomplete
+  records, grey markers.
+
+For local testing with the supplied downloads:
+
+```bash
+IRVE_EXTERNAL_DATA_DIR="$HOME/Downloads" npm run dev
+```
+
+The default QualiCharge dataset keeps its existing power and recent-status rules.
+External layers include all powers and do not require a recent dynamic status;
+their live availability is explicitly unknown. Existing access/operator/connector/
+power/pricing filters still apply. Quality describes the supplied source category,
+not a new automated compliance certification. Source text is preserved, including
+any malformed labels already present in the files.
+
+External PDCs use the exact same combined OCPI tariff index and selection rules as
+QualiCharge, joined by `id_pdc_itinerance`. The free-text `tarification` column is
+ignored. The index is reused from the shared primary cache, without extra calls to
+Open Data. Its refresh also invalidates external pricing on the next request.
+
+External data is requested only when an external layer is activated. The server
+retains map summaries, compressed payload and row indexes, not all full station
+details. Details are read from the snapshot on demand. File modifications and
+changes in the displayed QualiCharge PDC membership invalidate the external cache
+on its next request. Concurrent loads are deduplicated. Missing files produce a
+retryable warning without preventing the QualiCharge map from loading.
+
+PDC IDs already displayed by QualiCharge are excluded from the external layers;
+the conformant file takes precedence over the non-conformant file for duplicate
+PDC IDs. Unusable coordinates are omitted instead of placing markers arbitrarily.
+Rows without usable station/PDC IDs receive stable internal keys per file row.
+Station groups stay separate by quality so an external record is never silently
+promoted to the QualiCharge category. Counts in the quality controls are totals
+loaded per layer, before the other filters. Cluster ring colors show their mix of
+station quality categories.
+
+### Primary sources
+
 The IRVE static and dynamic source is selected with:
 
 - `IRVE_DATA_SOURCE`: `opendata` or `datagouv`. Defaults to `opendata`.

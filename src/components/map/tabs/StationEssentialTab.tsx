@@ -28,7 +28,7 @@ export function StationEssentialTab({ station, copiedKey, copy }: EssentialTabPr
             <ul className="fr-badges-group">
               <li>
                 <Badge noIcon severity={getPowerSeverity(station.summary.max_power)}>
-                  {station.summary.max_power} kW maximum
+                  {station.summary.max_power > 0 ? `${station.summary.max_power} kW maximum` : "Puissance non renseignée"}
                 </Badge>
               </li>
               <li>
@@ -36,7 +36,7 @@ export function StationEssentialTab({ station, copiedKey, copy }: EssentialTabPr
               </li>
               <li>
                 <Badge noIcon severity={getAccessSeverity(station.condition_acces)}>
-                  {station.condition_acces}
+                  {station.condition_acces || "Accès non renseigné"}
                 </Badge>
               </li>
             </ul>
@@ -80,6 +80,7 @@ export function StationEssentialTab({ station, copiedKey, copy }: EssentialTabPr
             <div>
               <p className="irve-sidepanel__label">État de la station</p>
               <div className="irve-sidepanel__tags irve-sidepanel__tags--compact">
+                {dynamicSummary.pdcsWithDynamicCount === 0 ? <Badge noIcon severity="info">Disponibilité inconnue</Badge> : <>
                 <Badge noIcon severity={dynamicSummary.enServiceCount > 0 ? "success" : dynamicSummary.pdcsWithDynamicCount > 0 ? "warning" : "new"}>
                   {dynamicSummary.enServiceCount}/{dynamicSummary.pdcsWithDynamicCount} en service
                 </Badge>
@@ -89,6 +90,7 @@ export function StationEssentialTab({ station, copiedKey, copy }: EssentialTabPr
                 {dynamicSummary.occupiedCount > 0 ? <Badge noIcon severity="warning">{dynamicSummary.occupiedCount} occupé{dynamicSummary.occupiedCount > 1 ? "s" : ""}</Badge> : null}
                 {dynamicSummary.reservedCount > 0 ? <Badge noIcon severity="info">{dynamicSummary.reservedCount} réservé{dynamicSummary.reservedCount > 1 ? "s" : ""}</Badge> : null}
                 {dynamicSummary.unknownOccupationCount > 0 ? <Badge noIcon severity="new">{dynamicSummary.unknownOccupationCount} occupation{dynamicSummary.unknownOccupationCount > 1 ? "s" : ""} inconnue{dynamicSummary.unknownOccupationCount > 1 ? "s" : ""}</Badge> : null}
+                </>}
               </div>
             </div>
 

@@ -7,6 +7,7 @@ import { loadIRVEDataset } from "@/lib/irve/server/dataset";
 import { jsonReplacer } from "@/lib/json";
 import type { QualichargeEVSEConsolidated } from "@/types/irve";
 import type { IRVEPointsPayload } from "@/types/irve-runtime";
+import type { ApplicableTariffsByPdc } from "./tariffs/types";
 
 const DEFAULT_REFRESH_INTERVAL_SECONDS = 300;
 
@@ -18,6 +19,7 @@ interface CachedResponse {
   loadedAt: number;
   total: number;
   stationsByKey: Map<string, QualichargeEVSEConsolidated>;
+  applicableTariffs: ApplicableTariffsByPdc;
 }
 
 interface IRVEPointsCacheState {
@@ -68,7 +70,7 @@ async function refreshCache() {
 
   state.lastRefreshAttemptAt = Date.now();
   state.refreshPromise = loadIRVEDataset()
-    .then(({ stations, stationsByKey }) => {
+    .then(({ stations, stationsByKey, applicableTariffs = new Map() }) => {
       const loadedAt = Date.now();
       const payload: IRVEPointsPayload = {
         stations,
@@ -84,6 +86,7 @@ async function refreshCache() {
         loadedAt,
         total: stations.length,
         stationsByKey,
+        applicableTariffs,
       };
       response.brotliBody = toArrayBuffer(
         brotliCompressSync(response.body, {

@@ -400,6 +400,31 @@ body {
   animation: irve-cluster-enter 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
+.irve-quality-legend {
+  position: absolute;
+  bottom: 2rem;
+  right: 1rem;
+  z-index: 1100;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .65rem;
+  max-width: calc(100% - 2rem);
+  padding: .5rem .75rem;
+  background: white;
+  border: 1px solid #ddd;
+  font-size: .75rem;
+  box-shadow: 0 2px 8px #0002;
+}
+.irve-quality-legend span { display: inline-flex; align-items: center; gap: .35rem; }
+.irve-quality-legend i { width: .7rem; height: .7rem; border-radius: 50%; }
+.irve-quality-controls { display: grid; gap: 1rem; }
+.irve-quality-controls__item { border-left: 4px solid; padding-left: .75rem; }
+.irve-quality-controls__item small { color: #666; }
+.irve-quality-controls p { margin: 0; }
+.irve-station-quality { border-left: 4px solid; background: #f6f6f6; padding: .75rem; margin-bottom: 1rem; font-size: .8rem; }
+.irve-station-quality p { margin: .5rem 0 0; }
+.irve-cluster--quality span { display: grid; place-items: center; width: calc(100% - 8px); height: calc(100% - 8px); border-radius: 50%; background: #fff; color: #161616; }
+
 .irve-cluster:hover {
   transform: scale(1.1);
   background: rgba(37, 99, 235, 0.95);

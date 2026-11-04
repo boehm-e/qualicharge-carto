@@ -1,0 +1,29 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { withBasePath } from "@/lib/base-path";
+import type { IRVEMapStation } from "@/types/irve-runtime";
+
+export function useExternalIRVEData(enabled: boolean) {
+  const [stations, setStations] = useState<IRVEMapStation[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    if (!enabled || stations !== null) return;
+    const controller = new AbortController();
+    void fetch(withBasePath("/api/irve/external/"), { signal: controller.signal })
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || `Erreur HTTP ${response.status}`);
+        if (!controller.signal.aborted) { setStations(data.stations); setError(null); }
+      })
+      .catch((reason: unknown) => {
+        if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : "Chargement impossible.");
+      });
+    return () => controller.abort();
+  }, [enabled, stations, attempt]);
+
+  const retry = useCallback(() => { setError(null); setAttempt((value) => value + 1); }, []);
+  return { stations, error, isLoading: enabled && stations === null && error === null, retry };
+}
