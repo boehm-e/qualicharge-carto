@@ -1,5 +1,4 @@
 export const MODAL_DISMISSAL_KEYS = {
-  launchInfo: "qualicharge:modal:launch-info:dismissed",
   pricing: "qualicharge:modal:pricing:dismissed",
 } as const;
 

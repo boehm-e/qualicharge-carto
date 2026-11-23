@@ -37,7 +37,7 @@ For example:
 - `mode`: `disponibilite` (default), `tarification`, or `capacite-totale`.
   The original `markers`, `pricing`, and `plugCount` values remain accepted as aliases.
 - `priced=0`: also show stations without a price in pricing mode (default: priced stations only).
-- Filters: `access=free|restricted`, repeated `power=ultraLevel2|ultraLevel1|veryFast`,
+- Filters: `access=free|restricted`, repeated `power=ultraLevel2|ultraLevel1|veryFast|slow`,
   repeated `connector=type2|ccs|chademo|ef`, `q` for station/PDC search, and repeated
   `operator` for operator/developer names. Values use standard URL encoding.
 
@@ -48,30 +48,19 @@ filtered-out stations are closed once the dataset and search filters have loaded
 
 ### Local external IRVE layers
 
-The filters provide three independently selectable quality/origin layers. QualiCharge
-is enabled by default; the two external layers are opt-in. Selection is shared in the
-URL with repeated `qualite=qualicharge|externe|incomplete` values (`qualite=aucune`
-disables all layers).
+QualiCharge and **Données potentiellement incomplètes** are enabled by default.
+Both requests start together and markers appear after the selected layers finish loading.
+The external layer shows additional PDCs from the French national IRVE static consolidation (PAN).
+Their live availability is unknown. The previous `qualite=externe` links select
+this layer too.
 
-Place these snapshots in `data/external-irve/` (ignored by Git), or set
-`IRVE_EXTERNAL_DATA_DIR` to another server-side directory containing both files:
-
-- `IRVE_hors_qualicharge.parquet`: conformant external records, amber markers.
-- `IRVE_hors_qualicharge_non_integre.parquet`: non-conformant/potentially incomplete
-  records, grey markers.
-
-For local testing with the supplied downloads:
-
-```bash
-IRVE_EXTERNAL_DATA_DIR="$HOME/Downloads" npm run dev
-```
-
-The default QualiCharge dataset keeps its existing power and recent-status rules.
-External layers include all powers and do not require a recent dynamic status;
-their live availability is explicitly unknown. Existing access/operator/connector/
-power/pricing filters still apply. Quality describes the supplied source category,
-not a new automated compliance certification. Source text is preserved, including
-any malformed labels already present in the files.
+The Next.js server streams the deduplicated national static CSV from the French
+Point d’accès national (PAN) on first use. It excludes the QualiCharge publisher and dataset, deleted
+rows and records without a publisher or usable PDC ID. Rows are cached in
+compressed blocks in each server process. On demand after 24 hours, a single
+background refresh replaces the previous snapshot once complete. A cold start
+keeps one streaming request open while importing, then sends the dataset. A failed
+refresh keeps the last complete map and can retry after one minute.
 
 External PDCs use the exact same combined OCPI tariff index and selection rules as
 QualiCharge, joined by `id_pdc_itinerance`. The free-text `tarification` column is
@@ -80,19 +69,17 @@ Open Data. Its refresh also invalidates external pricing on the next request.
 
 External data is requested only when an external layer is activated. The server
 retains map summaries, compressed payload and row indexes, not all full station
-details. Details are read from the snapshot on demand. File modifications and
-changes in the displayed QualiCharge PDC membership invalidate the external cache
-on its next request. Concurrent loads are deduplicated. Missing files produce a
+details. Details are read from the snapshot on demand. PAN updates and
+changes to the QualiCharge cache invalidate the external cache
+on its next request. Concurrent loads are deduplicated. Upstream failures produce a
 retryable warning without preventing the QualiCharge map from loading.
 
-PDC IDs already displayed by QualiCharge are excluded from the external layers;
-the conformant file takes precedence over the non-conformant file for duplicate
-PDC IDs. Unusable coordinates are omitted instead of placing markers arbitrarily.
+PDC IDs already displayed by QualiCharge are excluded. Unusable coordinates are omitted instead of placing markers arbitrarily.
 Rows without usable station/PDC IDs receive stable internal keys per file row.
 Station groups stay separate by quality so an external record is never silently
 promoted to the QualiCharge category. Counts in the quality controls are totals
-loaded per layer, before the other filters. Cluster ring colors show their mix of
-station quality categories.
+loaded per layer, before the other filters. Clusters are blue and display the
+station count.
 
 ### Primary sources
 

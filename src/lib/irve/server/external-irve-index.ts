@@ -10,11 +10,6 @@ import { getStationMarkerPricing } from "@/lib/irve/tariffs";
 
 export type ExternalSourceRow = StaticSourceRow & Record<string, unknown>;
 const MISSING_CHECKS = ["id_station_itinerance", "id_pdc_itinerance", "nom_station", "adresse_station", "nom_operateur", "puissance_nominale", "condition_acces", "horaires"] as const;
-export const EXTERNAL_MAP_COLUMNS = [
-  ...MISSING_CHECKS, "nom_amenageur", "coordonneesXY", "accessibilite_pmr", "gratuit",
-  "paiement_acte", "paiement_cb", "reservation", "station_deux_roues",
-  "prise_type_ef", "prise_type_2", "prise_type_combo_ccs", "prise_type_chademo", "prise_type_autre",
-];
 const validId = (value: unknown) => typeof value === "string" && value.trim() && value.trim().toLowerCase() !== "non concerné" ? value.trim() : "";
 
 export function normalizeExternalRow(row: ExternalSourceRow, tariffs?: ApplicableTariffsByPdc): QualichargeEVSEPdc {
@@ -41,7 +36,6 @@ export class ExternalIndexBuilder {
   private index = new Map<string, { quality: ExternalDataQuality; rows: number[] }>();
   private pricingPdcs = new Map<string, QualichargeEVSEPdc[]>();
   readonly counts = {
-    externe: { rows: 0, displayedPdcs: 0, duplicates: 0, invalidCoordinates: 0 },
     incomplete: { rows: 0, displayedPdcs: 0, duplicates: 0, invalidCoordinates: 0 },
   };
   private now = new Date();

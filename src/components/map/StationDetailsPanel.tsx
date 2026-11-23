@@ -93,7 +93,7 @@ export function StationDetailsPanel({
     >
       <div className="irve-station-quality" style={{ borderLeftColor: quality.color }}>
         <strong>{quality.description}</strong>
-        {isExternal && <p>Disponibilité en temps réel inconnue. Les informations proviennent d’un fichier externe et ne sont pas suivies par QualiCharge.</p>}
+        {isExternal && <p>Disponibilité en temps réel inconnue.</p>}
         {station?.missing_fields?.length ? <p>Certains champs ne sont pas renseignés dans le fichier source. Les informations affichées sont à vérifier.</p> : null}
       </div>
       {error ? (

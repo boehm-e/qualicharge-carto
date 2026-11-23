@@ -67,10 +67,10 @@ describe("shared map state", () => {
 
   it("shares selected quality layers, including disabling every layer", () => {
     const state = parseMapStateHash("#qualite=externe&qualite=incomplete");
-    expect(state.filters.qualities).toEqual(["externe", "incomplete"]);
+    expect(state.filters.qualities).toEqual(["incomplete"]);
     expect(parseMapStateHash(formatMapStateHash(state))).toEqual(state);
     expect(parseMapStateHash("#qualite=aucune").filters.qualities).toEqual([]);
     expect(parseMapStateHash(formatMapStateHash(parseMapStateHash("#qualite=aucune"))).filters.qualities).toEqual([]);
-    expect(parseMapStateHash("#qualite=invalid").filters.qualities).toEqual(["qualicharge"]);
+    expect(parseMapStateHash("#qualite=invalid").filters.qualities).toEqual(["qualicharge", "incomplete"]);
   });
 });

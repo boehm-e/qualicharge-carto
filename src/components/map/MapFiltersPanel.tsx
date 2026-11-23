@@ -155,7 +155,7 @@ export function MapFiltersPanel({
     const stations = qualityStations.filter((station) => getDataQuality(station) === id);
     return { id, stations: stations.length, pdcs: stations.reduce((sum, station) => sum + station.pdc_count, 0) };
   }), [qualityStations]);
-  const qualities = filters.qualities ?? ["qualicharge"];
+  const qualities = filters.qualities ?? DATA_QUALITY_OPTIONS.map(option => option.id);
   return (
     <MapSidePanel
       id="map-filters"
@@ -188,9 +188,9 @@ export function MapFiltersPanel({
                   : option.id === "qualicharge" ? "Chargement de QualiCharge…" : "Chargées à la première activation"}</small>
               </div>
             ))}
-            <p className="fr-text--sm">Les couches externes incluent toutes les puissances. Leur disponibilité en temps réel est inconnue. Les autres filtres restent applicables.</p>
+            <p className="fr-text--sm">Les données du PAN incluent toutes les puissances. Leur disponibilité en temps réel est inconnue. Les autres filtres restent applicables.</p>
             {mapDisplayMode === "pricing" && <p className="fr-text--sm">Les stations sans prix sont masquées si l’option « Stations avec prix seulement » est active dans les informations de la vue.</p>}
-            {externalLoading && <p role="status">Chargement des deux fichiers externes…</p>}
+            {externalLoading && <p role="status">Chargement des données du PAN…</p>}
             {externalError && <>
               <Alert small severity="warning" title="Données externes indisponibles" description={externalError} />
               <Button size="small" priority="secondary" onClick={onExternalRetry}>Réessayer</Button>

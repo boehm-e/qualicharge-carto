@@ -34,6 +34,12 @@ const globalCache = globalThis as typeof globalThis & {
   __irvePointsCache?: IRVEPointsCacheState;
 };
 
+// In development, a timer kept across hot reloads would keep calling the old dataset loader.
+if (process.env.NODE_ENV === "development" && globalCache.__irvePointsCache) {
+  clearInterval(globalCache.__irvePointsCache.timer);
+  delete globalCache.__irvePointsCache;
+}
+
 const state = (globalCache.__irvePointsCache ??= {});
 
 function toArrayBuffer(buffer: Buffer): ArrayBuffer {

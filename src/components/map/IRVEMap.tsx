@@ -21,13 +21,13 @@ import {
   type MapDisplayMode,
 } from "@/lib/irve/mapModes";
 import { isModalDismissed, MODAL_DISMISSAL_KEYS } from "@/lib/modal-preferences";
-import { matchesStationFilters } from "@/lib/irve/mapFilters";
+import { DEFAULT_QUALITIES, matchesStationFilters } from "@/lib/irve/mapFilters";
 import { LoadingOverlay } from "./LoadingOverlay";
 import { MapAnalysisPanel } from "./MapAnalysisPanel";
 import { MapFiltersPanel } from "./MapFiltersPanel";
+import { MapLegend } from "./MapLegend";
 import { MapViewport } from "./MapViewport";
 import { StationDetailsPanel } from "./StationDetailsPanel";
-import { LaunchInfoModal } from "../LaunchInfoModal";
 import { PricingModal, pricingModal } from "../PricingModal";
 
 import "leaflet/dist/leaflet.css";
@@ -37,9 +37,12 @@ import "leaflet-defaulticon-compatibility";
 export default function IRVEMap() {
   const { stations: primaryStations, loadState } = useIRVEData();
   const { state: urlState, updateState, setFilters } = useMapUrlState();
-  const needsExternal = (urlState.filters.qualities ?? []).some((value) => value !== "qualicharge");
+  const qualities = urlState.filters.qualities ?? DEFAULT_QUALITIES;
+  const needsExternal = qualities.includes("incomplete");
   const external = useExternalIRVEData(needsExternal);
-  const stations = useMemo(() => [...primaryStations, ...external.stations ?? []], [primaryStations, external.stations]);
+  const waitingForLayers = external.isLoading || (qualities.includes("qualicharge") && loadState.status === "loading");
+  const stations = useMemo(() => waitingForLayers ? [] : [...primaryStations, ...(external.stations ?? [])],
+    [waitingForLayers, primaryStations, external.stations]);
   const [isFiltersOpen, setIsFiltersOpen] = useState(false);
   const [isHeatmapPanelOpen, setIsHeatmapPanelOpen] = useState(false);
   const mapDisplayMode = urlState.mode;
@@ -197,7 +200,7 @@ export default function IRVEMap() {
               priority={isHeatmapPanelOpen ? "primary" : "tertiary no outline"}
               size="small"
               iconId="fr-icon-information-line"
-              title="Informations sur la vue courante"
+              title="Informations sur la carte"
               onClick={() => {
                 if (isHeatmapPanelOpen === false) {
                   setIsFiltersOpen(false);
@@ -265,14 +268,7 @@ export default function IRVEMap() {
         onExternalRetry={external.retry}
       />
 
-      <div className="irve-quality-legend" aria-label="Qualité des données affichées">
-        {urlState.filters.qualities?.length === 0 && <span>Aucune couche affichée</span>}
-        {(urlState.filters.qualities ?? ["qualicharge"]).includes("qualicharge") && <span><i style={{ background: "#3b82f6" }} />QualiCharge</span>}
-        {(urlState.filters.qualities ?? []).includes("externe") && <span><i style={{ background: "#a55800" }} />Hors QualiCharge</span>}
-        {(urlState.filters.qualities ?? []).includes("incomplete") && <span><i style={{ background: "#6b7280" }} />À vérifier</span>}
-        {external.isLoading && <span role="status">Chargement des données externes…</span>}
-        {needsExternal && external.error && <button onClick={() => setIsFiltersOpen(true)}>Données externes indisponibles · voir les filtres</button>}
-      </div>
+      {!activeHeatmap && <MapLegend qualities={qualities} isPricingMode={mapDisplayMode === "pricing"} />}
 
       <MapViewport
         stations={filteredStations}
@@ -297,9 +293,10 @@ export default function IRVEMap() {
         onTabChange={(stationTab) => updateState({ stationTab })}
       />
 
-      <LoadingOverlay loadState={loadState} />
+      <LoadingOverlay loadState={waitingForLayers
+        ? { status: "loading", loaded: 0, total: 0, message: "Chargement des couches sélectionnées…" }
+        : loadState} />
 
-      <LaunchInfoModal />
       <PricingModal />
     </div>
   );

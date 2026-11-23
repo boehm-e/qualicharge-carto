@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { DivIcon } from "leaflet";
 import { Marker, useMap } from "react-leaflet";
 import L from "leaflet";
@@ -10,11 +10,15 @@ import type { IRVEClusterOrPoint, IRVEMapStation, IRVEPointProperties, IRVEClust
 import { isClusterFeature } from "@/hooks/useMapClusters";
 import type { MarkerDisplayMode } from "@/lib/irve/mapModes";
 import { getStationRecencyRanks } from "@/lib/irve/markerOrder";
-import { DATA_QUALITY_OPTIONS, getDataQuality, getDataQualityOption, type QualityCounts } from "@/lib/irve/dataQuality";
+import { getPowerTone, getPricingTone } from "@/lib/irve/markerAppearance";
+import { getMarkerCardHtml } from "@/lib/irve/markerMarkup";
+import { observeMarkerShapes } from "@/lib/irve/observeMarkerShapes";
+import { DATA_QUALITY_OPTIONS, getDataQuality, getDataQualityOption } from "@/lib/irve/dataQuality";
 
-const clusterIconCache = new Map<number, L.DivIcon>();
 const pointIconCache = new Map<string, DivIcon>();
 const MARKER_Z_INDEX_STEP = 1_000;
+const integerPowerFormatter = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 });
+const decimalPowerFormatter = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
 interface MarkerVisualContent {
   primaryLabel: string;
   secondaryLabel: string;
@@ -25,39 +29,14 @@ interface MarkerVisualContent {
 
 type MarkerContentBuilder = (station: IRVEMapStation) => MarkerVisualContent;
 
-function getClusterIcon(count: number, qualities?: QualityCounts): L.DivIcon {
+function getClusterIcon(count: number): L.DivIcon {
   const size = count < 10 ? 36 : count < 100 ? 44 : count < 1000 ? 52 : 62;
-  if (qualities && (qualities.externe > 0 || qualities.incomplete > 0)) {
-    let from = 0;
-    const stops = DATA_QUALITY_OPTIONS.map(({ id, color }) => {
-      const start = from;
-      from += (qualities[id] / count) * 100;
-      return `${color} ${start}% ${from}%`;
-    });
-    return L.divIcon({
-      html: `<div class="irve-cluster irve-cluster--quality" style="width:${size}px;height:${size}px;background:conic-gradient(${stops.join(",")})"><span>${count > 9999 ? "10k+" : count}</span></div>`,
-      className: "", iconSize: [size, size], iconAnchor: [size / 2, size / 2],
-    });
-  }
-
-  const cached = clusterIconCache.get(size);
-  if (cached) {
-    return L.divIcon({
-      html: `<div class="irve-cluster" style="width:${size}px;height:${size}px;font-size:${size < 44 ? 12 : 13}px">${count > 9999 ? "10k+" : count}</div>`,
-      className: "",
-      iconSize: [size, size],
-      iconAnchor: [size / 2, size / 2],
-    });
-  }
-
-  const icon = L.divIcon({
+  return L.divIcon({
     html: `<div class="irve-cluster" style="width:${size}px;height:${size}px;font-size:${size < 44 ? 12 : 13}px">${count > 9999 ? "10k+" : count}</div>`,
     className: "",
     iconSize: [size, size],
     iconAnchor: [size / 2, size / 2],
   });
-  clusterIconCache.set(size, icon);
-  return icon;
 }
 
 function getClusterClassName(count: number) {
@@ -68,42 +47,13 @@ function getClusterClassName(count: number) {
 }
 
 function getPointPowerLabel(power: number | null | undefined) {
-  if (!power) return "-";
-  return `${power}`;
+  if (!power || !Number.isFinite(power)) return "-";
+  return (power >= 20 ? integerPowerFormatter : decimalPowerFormatter).format(power);
 }
 
 function getPointPlugsLabel(available: number, total: number | null | undefined) {
-  if (!total) return "-/- PDC";
+  if (!total) return "N/D";
   return `${available}/${total}`;
-  // return `${available}/${total} PDC`;
-}
-
-interface PowerTone {
-  bg: string;
-  text: string;
-}
-
-function getPowerTone(power: number | null | undefined): PowerTone {
-  if (!power) return { bg: "#6b7280", text: "#ffffff" };
-  if (power >= 350) return { bg: "#447049", text: "#e6feda" }; // sun-425 on 975
-  if (power >= 150) return { bg: "#68A532", text: "#e6feda" }; // main-640 on 975
-  if (power >= 50)  return { bg: "#95e257", text: "#447049" }; // 850 on sun-425
-  if (power >= 22)  return { bg: "#a9fb68", text: "#447049" }; // 925 on sun-425
-  if (power >= 7.4) return { bg: "#c9fcac", text: "#447049" }; // 950 on sun-425
-  return { bg: "#e6feda", text: "#447049" };                   // 975 on sun-425
-}
-
-function getPricingTone(dimension: string | null | undefined): PowerTone {
-  switch (dimension) {
-    case "ENERGY":
-      return { bg: "#18753c", text: "#ffffff" };
-    case "TIME":
-      return { bg: "#a55800", text: "#ffffff" };
-    case "FLAT":
-      return { bg: "#6e445a", text: "#ffffff" };
-    default:
-      return { bg: "#64748b", text: "#ffffff" };
-  }
 }
 
 function getPricingTypeLabel(dimension: string | null | undefined) {
@@ -133,8 +83,8 @@ const markerContentBuilders: Record<MarkerDisplayMode, MarkerContentBuilder> = {
         station.dynamic_summary.available_count,
         station.dynamic_summary.pdcs_with_dynamic_count
       ),
-      toneColor: getDataQuality(station) !== "qualicharge" ? getDataQualityOption(station).color : tone.bg,
-      primaryTextColor: getDataQuality(station) !== "qualicharge" ? "#ffffff" : tone.text,
+      toneColor: tone.bg,
+      primaryTextColor: tone.text,
       secondaryTextColor: "#334155",
     };
   },
@@ -160,37 +110,22 @@ function getPointIcon(
   secondaryLabel: string,
   toneColor: string | null,
   isSelected: boolean,
+  isExternal: boolean,
   primaryTextColor?: string | null,
   secondaryTextColor?: string | null,
-  debug?: string
 ): DivIcon {
-  const cacheKey = `${primaryLabel}|${secondaryLabel}|${toneColor ?? "neutral"}|${primaryTextColor ?? "default"}|${secondaryTextColor ?? "default"}|${isSelected ? "selected" : "default"}`;
+  const cacheKey = `${primaryLabel}|${secondaryLabel}|${toneColor ?? "neutral"}|${primaryTextColor ?? "default"}|${secondaryTextColor ?? "default"}|${isSelected ? "selected" : "default"}|${isExternal ? "external" : "qualicharge"}`;
   const cached = pointIconCache.get(cacheKey);
 
   if (cached) {
     return cached;
   }
 
-  const primaryStyle = [
-    toneColor ? `background:${toneColor}` : null,
-    primaryTextColor ? `color:${primaryTextColor}` : null,
-  ].filter(Boolean).join(";");
-
-  const secondaryStyle = secondaryTextColor ? `color:${secondaryTextColor}` : "";
-
   const icon = L.divIcon({
-    html: `<div class="irve-point-anchor">
-      <div class="irve-point-card${isSelected ? " is-selected" : ""}">
-        <div class="irve-point-card__primary"${primaryStyle ? ` style="${primaryStyle}"` : ""}>
-          ${primaryLabel}
-        </div>
-        <div class="irve-point-card__secondary"${secondaryStyle ? ` style="${secondaryStyle}"` : ""}>
-          ${secondaryLabel}
-        </div>
-        ${debug ? `<div>${debug}</div>`:``}
-        <div class="irve-point-card__tip"></div>
-      </div>
-    </div>`,
+    html: `<div class="irve-point-anchor">${getMarkerCardHtml({
+      primaryLabel, secondaryLabel, toneColor, primaryTextColor, secondaryTextColor,
+      isSelected, isExternal,
+    })}</div>`,
     className: "",
     iconSize: [0, 0],
     iconAnchor: [0, 0],
@@ -236,7 +171,7 @@ export function ClusterLayer({
           <Marker
             key={`cluster-${cluster_id}`}
             position={[lat, lng]}
-            icon={getClusterIcon(point_count, feature.properties.quality_counts)}
+            icon={getClusterIcon(point_count)}
             title={feature.properties.quality_counts ? DATA_QUALITY_OPTIONS.map(({ id, label }) => `${label} : ${feature.properties.quality_counts?.[id] ?? 0} stations`).join(" · ") : `${point_count} stations`}
             zIndexOffset={point_count}
             eventHandlers={{
@@ -265,10 +200,6 @@ export function ClusterLayer({
       const isSelected = p.station_key === selectedStationId;
       const markerContent = getMarkerContent(p);
       const quality = getDataQuality(p);
-      if (quality !== "qualicharge" && displayMode === "pricing") {
-        markerContent.toneColor = getDataQualityOption(p).color;
-        markerContent.primaryTextColor = "#ffffff";
-      }
       const recencyZIndex = (recencyRanks.get(p.station_key) ?? 0) * MARKER_Z_INDEX_STEP;
 
       return (
@@ -282,6 +213,7 @@ export function ClusterLayer({
             markerContent.secondaryLabel,
             markerContent.toneColor,
             isSelected,
+            quality !== "qualicharge",
             markerContent.primaryTextColor,
             markerContent.secondaryTextColor,
           )}
@@ -307,6 +239,8 @@ export function ClusterLayer({
       );
     });
   }, [clusters, getMarkerContent, displayMode, map, selectedStationId, supercluster, onStationSelect]);
+
+  useEffect(() => observeMarkerShapes(map.getContainer()), [map]);
 
   return <>{elements}</>;
 }

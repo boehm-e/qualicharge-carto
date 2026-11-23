@@ -1,6 +1,5 @@
 import "server-only";
 
-import { MIN_DISPLAYED_POWER_KW } from "./config";
 import { getIRVESourceLoader } from "./sources";
 import { hasRecentDynamicStatus } from "./stations/activity";
 import { consolidateStation, createMapStation, getDynamicSummary, getStationKey } from "./stations/consolidate";
@@ -32,9 +31,6 @@ export async function loadIRVEDataset() {
 
   for await (const row of sourceLoader.streamStaticRows()) {
     const staticRow = toStaticRow(row);
-    if (staticRow.puissance_nominale < MIN_DISPLAYED_POWER_KW) {
-      continue;
-    }
 
     addPdcToStation(stationMap, {
       ...staticRow,

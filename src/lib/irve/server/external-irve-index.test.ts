@@ -17,8 +17,8 @@ describe("external IRVE index", () => {
       parsed: { currency: "EUR", tax_included: "YES", elements: [{ price_components: [{ type: "ENERGY", price: 0.42 }] }] },
     };
     const builder = new ExternalIndexBuilder(new Set(), new Map([["PDC2", tariff]]));
-    builder.add(row({ tarification: "0.01 €/kWh" }), "externe", 0);
-    builder.add(row({ id_pdc_itinerance: "PDC2", tarification: "Gratuit" }), "externe", 1);
+    builder.add(row({ tarification: "0.01 €/kWh" }), "incomplete", 0);
+    builder.add(row({ id_pdc_itinerance: "PDC2", tarification: "Gratuit" }), "incomplete", 1);
     const station = builder.finish().stations[0];
     expect(station).toMatchObject({ has_tarification: true, summary: { pricing_value: 0.42, pricing_dimension: "ENERGY", pricing_tariff_id: "OCPI-TARIFF", applicable_tariff_count: 1 } });
     const noMatch = new ExternalIndexBuilder();
@@ -28,22 +28,21 @@ describe("external IRVE index", () => {
 
   it("includes low-power static-only stations and aggregates PDCs without pretending to have live status", () => {
     const index = new ExternalIndexBuilder();
-    index.add(row(), "externe", 0);
-    index.add(row({ id_pdc_itinerance: "PDC2", puissance_nominale: "22", prise_type_combo_ccs: "true" }), "externe", 1);
+    index.add(row(), "incomplete", 0);
+    index.add(row({ id_pdc_itinerance: "PDC2", puissance_nominale: "22", prise_type_combo_ccs: "true" }), "incomplete", 1);
     const { stations, counts } = index.finish();
     expect(stations).toHaveLength(1);
-    expect(stations[0]).toMatchObject({ station_key: "external:externe:STATION1", data_quality: "externe", pdc_count: 2, summary: { max_power: 22, total_power: 29.4, has_prise_type_combo_ccs: true }, dynamic_summary: { pdcs_with_dynamic_count: 0, latest_status_timestamp: null } });
-    expect(counts.externe.displayedPdcs).toBe(2);
+    expect(stations[0]).toMatchObject({ station_key: "external:incomplete:STATION1", data_quality: "incomplete", pdc_count: 2, summary: { max_power: 22, total_power: 29.4, has_prise_type_combo_ccs: true }, dynamic_summary: { pdcs_with_dynamic_count: 0, latest_status_timestamp: null } });
+    expect(counts.incomplete.displayedPdcs).toBe(2);
   });
 
-  it("gives QualiCharge priority over external data, and conformant data over incomplete duplicates", () => {
+  it("gives QualiCharge priority over external data, and deduplicates external PDCs", () => {
     const index = new ExternalIndexBuilder(new Set(["PDC1"]));
-    index.add(row(), "externe", 0);
-    index.add(row({ id_pdc_itinerance: "PDC2" }), "externe", 1);
+    index.add(row(), "incomplete", 0);
+    index.add(row({ id_pdc_itinerance: "PDC2" }), "incomplete", 1);
     index.add(row({ id_pdc_itinerance: "pdc2" }), "incomplete", 0);
     expect(index.finish().stations).toHaveLength(1);
-    expect(index.counts.externe.duplicates).toBe(1);
-    expect(index.counts.incomplete.duplicates).toBe(1);
+    expect(index.counts.incomplete.duplicates).toBe(2);
   });
 
   it("keeps anonymous rows separate and flags missing fields", () => {
@@ -64,13 +63,13 @@ describe("external IRVE index", () => {
     expect(index.counts.incomplete.invalidCoordinates).toBe(1);
   });
 
-  it("requires explicit activation, applies normal filters, and can hide all quality layers", () => {
+  it("includes the external layer by default, applies normal filters, and can hide all quality layers", () => {
     const index = new ExternalIndexBuilder();
-    index.add(row(), "externe", 0);
+    index.add(row(), "incomplete", 0);
     const station = index.finish().stations[0];
-    expect(matchesStationFilters(station, DEFAULT_MAP_FILTERS)).toBe(false);
-    expect(matchesStationFilters(station, { ...DEFAULT_MAP_FILTERS, qualities: ["externe"] })).toBe(true);
-    expect(matchesStationFilters(station, { ...DEFAULT_MAP_FILTERS, qualities: ["externe"], power: ["veryFast"] })).toBe(false);
+    expect(matchesStationFilters(station, DEFAULT_MAP_FILTERS)).toBe(true);
+    expect(matchesStationFilters(station, { ...DEFAULT_MAP_FILTERS, qualities: ["incomplete"] })).toBe(true);
+    expect(matchesStationFilters(station, { ...DEFAULT_MAP_FILTERS, qualities: ["incomplete"], power: ["veryFast"] })).toBe(false);
     expect(matchesStationFilters(station, { ...DEFAULT_MAP_FILTERS, qualities: [] })).toBe(false);
   });
 });

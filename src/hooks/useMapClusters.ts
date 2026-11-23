@@ -51,11 +51,10 @@ export function useMapClusters(stations: IRVEMapStation[]) {
       minPoints: 1,
       map: (props) => ({ quality_counts: {
         qualicharge: getDataQuality(props.row) === "qualicharge" ? 1 : 0,
-        externe: getDataQuality(props.row) === "externe" ? 1 : 0,
         incomplete: getDataQuality(props.row) === "incomplete" ? 1 : 0,
       } }),
       reduce: (accumulated, props) => {
-        for (const quality of ["qualicharge", "externe", "incomplete"] as const) accumulated.quality_counts[quality] += props.quality_counts[quality];
+        for (const quality of ["qualicharge", "incomplete"] as const) accumulated.quality_counts[quality] += props.quality_counts[quality];
       },
     });
 

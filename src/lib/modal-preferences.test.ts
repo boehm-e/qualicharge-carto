@@ -9,8 +9,8 @@ describe("modal preferences", () => {
       setItem: vi.fn(),
     };
 
-    expect(isModalDismissed(MODAL_DISMISSAL_KEYS.launchInfo, storage)).toBe(true);
-    expect(storage.getItem).toHaveBeenCalledWith(MODAL_DISMISSAL_KEYS.launchInfo);
+    expect(isModalDismissed(MODAL_DISMISSAL_KEYS.pricing, storage)).toBe(true);
+    expect(storage.getItem).toHaveBeenCalledWith(MODAL_DISMISSAL_KEYS.pricing);
   });
 
   it("persists the dismissal", () => {
@@ -32,6 +32,6 @@ describe("modal preferences", () => {
       setItem: vi.fn(),
     };
 
-    expect(isModalDismissed(MODAL_DISMISSAL_KEYS.launchInfo, storage)).toBe(false);
+    expect(isModalDismissed(MODAL_DISMISSAL_KEYS.pricing, storage)).toBe(false);
   });
 });

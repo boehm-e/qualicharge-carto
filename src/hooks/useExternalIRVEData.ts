@@ -12,15 +12,19 @@ export function useExternalIRVEData(enabled: boolean) {
   useEffect(() => {
     if (!enabled || stations !== null) return;
     const controller = new AbortController();
-    void fetch(withBasePath("/api/irve/external/"), { signal: controller.signal })
-      .then(async (response) => {
+    // React may run setup and cleanup together in development. Only start the
+    // request once the subscription survives that first cleanup.
+    queueMicrotask(async () => {
+      if (controller.signal.aborted) return;
+      try {
+        const response = await fetch(withBasePath("/api/irve/external/"), { signal: controller.signal });
         const data = await response.json();
-        if (!response.ok) throw new Error(data.error || `Erreur HTTP ${response.status}`);
+        if (!response.ok || data.error) throw new Error(data.error || `Erreur HTTP ${response.status}`);
         if (!controller.signal.aborted) { setStations(data.stations); setError(null); }
-      })
-      .catch((reason: unknown) => {
+      } catch (reason) {
         if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : "Chargement impossible.");
-      });
+      }
+    });
     return () => controller.abort();
   }, [enabled, stations, attempt]);
 

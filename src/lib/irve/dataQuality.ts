@@ -1,7 +1,6 @@
 export const DATA_QUALITY_OPTIONS = [
   { id: "qualicharge", label: "QualiCharge", description: "Qualité élevée · données suivies par QualiCharge", color: "#3b82f6" },
-  { id: "externe", label: "Hors QualiCharge", description: "Qualité correcte · modèle respecté, sans suivi dynamique QualiCharge", color: "#a55800" },
-  { id: "incomplete", label: "Données à vérifier", description: "Modèle non respecté · données potentiellement incomplètes", color: "#6b7280" },
+  { id: "incomplete", label: "Données potentiellement incomplètes", description: "Données potentiellement incomplètes · source transport.data.gouv.fr", color: "#6b7280" },
 ] as const;
 
 export type DataQuality = typeof DATA_QUALITY_OPTIONS[number]["id"];
