@@ -1,0 +1,18 @@
+.pager {
+  border: 1px solid var(--border-default-grey);
+  border-radius: .25rem;
+  background: var(--background-default-grey);
+  color: var(--text-action-high-blue-france);
+  box-shadow: 0 2px 8px #0002;
+  font: bold .75rem/26px Marianne, Arial, sans-serif;
+  text-align: center;
+  cursor: pointer;
+}
+.spreadPoint :global(.irve-point-anchor) { animation: fanIn 180ms ease-out; }
+@keyframes fanIn {
+  from { opacity: 0; transform: translate(-50%, calc(-100% + 6px)); }
+  to { opacity: 1; transform: translate(-50%, -100%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spreadPoint :global(.irve-point-anchor) { animation: none; }
+}

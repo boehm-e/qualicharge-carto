@@ -198,6 +198,7 @@ export function MapViewport({
 
       {activeHeatmapMode === null ? (
         <ClusterLayer
+          isPanelOpen={isPanelOpen}
           clusters={clusters}
           supercluster={supercluster}
           displayMode={mode === "pricing" ? "pricing" : "markers"}

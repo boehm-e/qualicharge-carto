@@ -103,6 +103,7 @@ export function MapLegend({ qualities, isPricingMode }: MapLegendProps) {
                       <span><strong>Station sélectionnée</strong><small>Sa fiche est ouverte</small></span>
                     </li>
                   </ul>
+                  <p className={styles.note}>À fort zoom, les stations superposées sont écartées automatiquement. Un trait indique leur position réelle.</p>
                   <h4 className={styles.subheading}>Données non renseignées</h4>
                   <ul className={styles.rows}>
                     <li>

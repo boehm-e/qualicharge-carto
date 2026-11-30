@@ -80,6 +80,8 @@ export function StationDetailsPanel({
   return (
     <MapSidePanel
       id="station-details"
+      bodyClassName="[overflow-anchor:none]"
+      loadingMessage={isLoading && station ? `Chargement de ${previewStation?.nom_station ?? "la station"}…` : undefined}
       className="z-1210!"
       isOpen={isOpen}
       onClose={onClose}
@@ -103,13 +105,6 @@ export function StationDetailsPanel({
           title="Erreur de chargement"
           description={error}
         />
-      ) : isLoading ? (
-        <Alert
-          severity="info"
-          small
-          title="Chargement"
-          description="Récupération des informations complètes de la station."
-        />
       ) : station ? (
         <Tabs
           className="irve-sidepanel__tabs"
@@ -125,6 +120,13 @@ export function StationDetailsPanel({
         >
           {tabComponents[selectedTabId]}
         </Tabs>
+      ) : isLoading ? (
+        <Alert
+          severity="info"
+          small
+          title="Chargement"
+          description="Récupération des informations complètes de la station."
+        />
       ) : null}
     </MapSidePanel>
   );
