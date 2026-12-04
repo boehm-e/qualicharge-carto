@@ -71,7 +71,7 @@ describe("active station PDC consolidation", () => {
     } });
   });
 
-  it("keeps the 30-day boundary and 50 kW threshold, without equating occupied/out-of-service with inactive", async () => {
+  it("keeps recent PDCs of all powers without equating occupied/out-of-service with inactive", async () => {
     fixtures.staticRows = [staticRow("BOUNDARY"), staticRow("RECENT"), staticRow("LOW", 22)];
     fixtures.dynamicRows = [
       status("BOUNDARY", "2026-10-05T12:00:00Z"),
@@ -79,7 +79,7 @@ describe("active station PDC consolidation", () => {
       status("LOW"),
     ];
     const { stations, stationsByKey } = await loadIRVEDataset();
-    expect(stations[0].pdc_itinerance_ids).toEqual(["RECENT"]);
+    expect(stations[0].pdc_itinerance_ids).toEqual(["RECENT", "LOW"]);
     expect(stationsByKey.get("FRTSLP1759")?.pdcs[0].dynamic?.etat_pdc).toBe("hors_service");
   });
 
