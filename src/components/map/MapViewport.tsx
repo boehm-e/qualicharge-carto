@@ -6,22 +6,13 @@ import type { Map as LeafletMap } from "leaflet";
 import { Button } from "@codegouvfr/react-dsfr/Button";
 
 import { useMapClusters } from "@/hooks/useMapClusters";
-import {
-  buildHeatmapConfig,
-  getHeatmapDefinition,
-  type HeatmapMode,
-} from "@/lib/irve/heatmaps";
-import {
-  isHeatmapDisplayMode,
-  type MapDisplayMode,
-} from "@/lib/irve/mapModes";
+import type { MapDisplayMode } from "@/lib/irve/mapModes";
 import {
   parseMapViewportHash,
   replaceMapViewportHash,
 } from "@/lib/irve/mapViewportHash";
 import type { IRVEMapStation } from "@/types/irve-runtime";
 import { ClusterLayer } from "./ClusterLayer";
-import { HeatmapLayer } from "./HeatmapLayer";
 import { MapAddressSearch } from "./MapAddressSearch";
 import { MapEvents } from "./MapEvents";
 
@@ -62,15 +53,6 @@ export function MapViewport({
   const { clusters, supercluster, mapRef, updateView } = useMapClusters(stations);
   const initialViewport = useMemo(() => getInitialViewport(), []);
 
-  const activeHeatmapMode = isHeatmapDisplayMode(mode) ? mode : null;
-  const activeHeatmap = useMemo(
-    () => (activeHeatmapMode ? getHeatmapDefinition(activeHeatmapMode as HeatmapMode) : null),
-    [activeHeatmapMode]
-  );
-  const heatmapConfig = useMemo(
-    () => buildHeatmapConfig(stations, activeHeatmap),
-    [activeHeatmap, stations]
-  );
   const visibleSelectedStation = useMemo(() => {
     if (!selectedStation) {
       return null;
@@ -196,22 +178,14 @@ export function MapViewport({
 
       <MapEvents onViewChange={handleMapViewEnd} onMapReady={handleMapReady} />
 
-      {activeHeatmapMode === null ? (
         <ClusterLayer
           isPanelOpen={isPanelOpen}
           clusters={clusters}
           supercluster={supercluster}
-          displayMode={mode === "pricing" ? "pricing" : "markers"}
+          displayMode={mode}
           selectedStationId={visibleSelectedStation?.station_key ?? null}
           onStationSelect={onStationSelect}
         />
-      ) : (
-        <HeatmapLayer
-          points={heatmapConfig.points}
-          radius={activeHeatmap?.radius}
-          blur={activeHeatmap?.blur}
-        />
-      )}
       </MapContainer>
     </>
   );

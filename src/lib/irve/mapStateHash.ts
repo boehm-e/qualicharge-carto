@@ -15,7 +15,6 @@ const TABS: StationTabId[] = ["essentiel", "connecteurs", "acces", "tarification
 const MODE_LABELS = {
   markers: "disponibilite",
   pricing: "tarification",
-  plugCount: "capacite-totale",
 } as const satisfies Partial<Record<MapDisplayMode, string>>;
 
 function parseMode(value: string | null): MapDisplayMode {

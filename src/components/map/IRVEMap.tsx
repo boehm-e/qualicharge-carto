@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Badge } from "@codegouvfr/react-dsfr/Badge";
 import { Button } from "@codegouvfr/react-dsfr/Button";
-import { SegmentedControl, type SegmentedControlProps } from "@codegouvfr/react-dsfr/SegmentedControl";
+import { SegmentedControl } from "@codegouvfr/react-dsfr/SegmentedControl";
 
 import { useMapFiltersState } from "@/hooks/useMapFiltersState";
 import { useIRVEData } from "@/hooks/useIRVEData";
@@ -11,13 +11,7 @@ import { useStationDetails } from "@/hooks/useStationDetails";
 import { useMapUrlState } from "@/hooks/useMapUrlState";
 import { useExternalIRVEData } from "@/hooks/useExternalIRVEData";
 import {
-  getHeatmapDefinition,
-  SERVICE_HEATMAPS,
-  type HeatmapMode,
-} from "@/lib/irve/heatmaps";
-import {
-  buildMapModes,
-  isHeatmapDisplayMode,
+  MAP_MODES,
   type MapDisplayMode,
 } from "@/lib/irve/mapModes";
 import { isModalDismissed, MODAL_DISMISSAL_KEYS } from "@/lib/modal-preferences";
@@ -44,7 +38,7 @@ export default function IRVEMap() {
   const stations = useMemo(() => waitingForLayers ? [] : [...primaryStations, ...(external.stations ?? [])],
     [waitingForLayers, primaryStations, external.stations]);
   const [isFiltersOpen, setIsFiltersOpen] = useState(false);
-  const [isHeatmapPanelOpen, setIsHeatmapPanelOpen] = useState(false);
+  const [isAnalysisPanelOpen, setIsAnalysisPanelOpen] = useState(false);
   const mapDisplayMode = urlState.mode;
   const onlyStationsWithPrice = urlState.onlyStationsWithPrice;
   const setMapDisplayMode = (mode: MapDisplayMode) => updateState({ mode });
@@ -61,12 +55,11 @@ export default function IRVEMap() {
     toggleConnector,
   } = useMapFiltersState(urlState.filters, setFilters);
 
-  const mapModes = useMemo(() => buildMapModes(SERVICE_HEATMAPS), []);
+  const mapModes = MAP_MODES;
   const activeMode = useMemo(
     () => mapModes.find((entry) => entry.value === mapDisplayMode) ?? mapModes[0],
     [mapModes, mapDisplayMode]
   );
-  const activeHeatmapMode = isHeatmapDisplayMode(mapDisplayMode) ? mapDisplayMode : null;
 
   const { operatorOptions, operatorsWithoutTarification } = useMemo(() => {
     const withTarification = new Set<string>();
@@ -128,11 +121,6 @@ export default function IRVEMap() {
     return stationIds.size;
   }, [filteredStations]);
 
-  const activeHeatmap = useMemo(
-    () => (activeHeatmapMode ? getHeatmapDefinition(activeHeatmapMode as HeatmapMode) : null),
-    [activeHeatmapMode]
-  );
-
   const visibleSelectedStation = useMemo(
     () => filteredStations.find((station) => station.station_key === urlState.stationKey) ?? null,
     [filteredStations, urlState.stationKey],
@@ -151,7 +139,7 @@ export default function IRVEMap() {
       updateState({ stationKey: null });
     }
   }, [loadState.status, external.isLoading, external.error, urlState.stationKey, urlState.filters.itineranceQuery, filters.itineranceQuery, visibleSelectedStation, updateState]);
-  const hasOpenPanel = isFiltersOpen || isHeatmapPanelOpen || visibleSelectedStation !== null;
+  const hasOpenPanel = isFiltersOpen || isAnalysisPanelOpen || visibleSelectedStation !== null;
 
   return (
     <div className="irve-map-wrapper">
@@ -182,30 +170,20 @@ export default function IRVEMap() {
                   },
                 },
               },
-              ...mapModes
-                .filter((m) => m.kind === "heatmap")
-                .map((mapMode) => ({
-                  label: mapMode.shortLabel,
-                  iconId: "fr-icon-fire-line" as const,
-                  nativeInputProps: {
-                    checked: mapDisplayMode === mapMode.value,
-                    onChange: () => setMapDisplayMode(mapMode.value),
-                  },
-                })),
-            ] as unknown as [SegmentedControlProps.SegmentWithoutIcon, SegmentedControlProps.SegmentWithoutIcon]}
+            ]}
           />
 
           <div className="irve-map-toolbar-panel__actions">
             <Button
-              priority={isHeatmapPanelOpen ? "primary" : "tertiary no outline"}
+              priority={isAnalysisPanelOpen ? "primary" : "tertiary no outline"}
               size="small"
               iconId="fr-icon-information-line"
               title="Informations sur la carte"
               onClick={() => {
-                if (isHeatmapPanelOpen === false) {
+                if (isAnalysisPanelOpen === false) {
                   setIsFiltersOpen(false);
                 }
-                setIsHeatmapPanelOpen((open) => !open);
+                setIsAnalysisPanelOpen((open) => !open);
               }}
             />
 
@@ -215,7 +193,7 @@ export default function IRVEMap() {
               className="irve-map-toolbar-panel__filters-btn"
               onClick={() => {
                 if (isFiltersOpen === false) {
-                  setIsHeatmapPanelOpen(false);
+                  setIsAnalysisPanelOpen(false);
                 }
                 setIsFiltersOpen((open) => !open);
               }}
@@ -232,15 +210,12 @@ export default function IRVEMap() {
       </div>
 
       <MapAnalysisPanel
-        isOpen={isHeatmapPanelOpen}
-        onClose={() => setIsHeatmapPanelOpen(false)}
+        isOpen={isAnalysisPanelOpen}
+        onClose={() => setIsAnalysisPanelOpen(false)}
         mode={mapDisplayMode}
         onModeChange={setMapDisplayMode}
         modes={mapModes}
         activeMode={activeMode}
-        activeHeatmap={activeHeatmap}
-        legendStops={activeHeatmap ? activeHeatmap.getStops(activeHeatmap.legendKind === "absolute" ? filteredStations.length : 1) : []}
-        activePointCount={filteredStations.length}
         onlyStationsWithPrice={onlyStationsWithPrice}
         onOnlyStationsWithPriceChange={setOnlyStationsWithPrice}
       />
@@ -268,7 +243,7 @@ export default function IRVEMap() {
         onExternalRetry={external.retry}
       />
 
-      {!activeHeatmap && <MapLegend qualities={qualities} isPricingMode={mapDisplayMode === "pricing"} />}
+      <MapLegend qualities={qualities} isPricingMode={mapDisplayMode === "pricing"} />
 
       <MapViewport
         stations={filteredStations}
@@ -277,7 +252,7 @@ export default function IRVEMap() {
         isPanelOpen={hasOpenPanel}
         onStationSelect={(station) => {
           setIsFiltersOpen(false);
-          setIsHeatmapPanelOpen(false);
+          setIsAnalysisPanelOpen(false);
           updateState({ stationKey: station?.station_key ?? null });
         }}
       />
