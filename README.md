@@ -34,8 +34,9 @@ For example:
 
 - `station`: station key; closing the panel removes it and `tab`.
 - `tab`: `essentiel` (default), `connecteurs`, `acces`, `tarification`, or `details`.
-- `mode`: `disponibilite` (default), `tarification`, or `capacite-totale`.
-  The original `markers`, `pricing`, and `plugCount` values remain accepted as aliases.
+- `mode`: `disponibilite` (default) or `tarification`.
+  The original `markers` and `pricing` values remain accepted as aliases.
+  Links using the removed `capacite-totale` / `plugCount` mode open availability instead.
 - `priced=0`: also show stations without a price in pricing mode (default: priced stations only).
 - Filters: `access=free|restricted`, repeated `power=ultraLevel2|ultraLevel1|veryFast|slow`,
   repeated `connector=type2|ccs|chademo|ef`, `q` for station/PDC search, and repeated
