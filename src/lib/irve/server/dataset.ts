@@ -1,7 +1,7 @@
 import "server-only";
 
 import { getIRVESourceLoader } from "./sources";
-import { hasRecentDynamicStatus } from "./stations/activity";
+import { isRecentDynamicStatus } from "@/lib/irve/dynamic-status";
 import { consolidateStation, createMapStation, getDynamicSummary, getStationKey } from "./stations/consolidate";
 import { getDynamicKey, loadDynamicRows } from "./stations/dynamic-rows";
 import { toStaticRow } from "./stations/static-row";
@@ -44,11 +44,14 @@ export async function loadIRVEDataset() {
   let nextId = 1;
 
   for (const [stationKey, stationPdcs] of stationMap) {
-    if (!hasRecentDynamicStatus(stationPdcs, now)) {
+    // Use the same active PDCs for totals, connectors, power, tariffs and status.
+    // A recent status on one PDC must not revive historical PDCs at the station.
+    const activePdcs = stationPdcs.filter((pdc) => isRecentDynamicStatus(pdc.dynamic, now));
+    if (activePdcs.length === 0) {
       continue;
     }
 
-    const station = consolidateStation(stationPdcs, now);
+    const station = consolidateStation(activePdcs, now);
     if (!station) {
       continue;
     }
