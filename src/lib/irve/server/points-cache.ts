@@ -7,6 +7,7 @@ import { loadIRVEDataset } from "@/lib/irve/server/dataset";
 import { jsonReplacer } from "@/lib/json";
 import type { QualichargeEVSEConsolidated } from "@/types/irve";
 import type { IRVEPointsPayload } from "@/types/irve-runtime";
+import type { ApplicableTariffsByPdc } from "./tariffs/types";
 
 const DEFAULT_REFRESH_INTERVAL_SECONDS = 300;
 
@@ -18,17 +19,26 @@ interface CachedResponse {
   loadedAt: number;
   total: number;
   stationsByKey: Map<string, QualichargeEVSEConsolidated>;
+  applicableTariffs: ApplicableTariffsByPdc;
 }
 
 interface IRVEPointsCacheState {
   response?: CachedResponse;
   refreshPromise?: Promise<CachedResponse>;
   timer?: ReturnType<typeof setInterval>;
+  lastRefreshAttemptAt?: number;
+  lastRefreshError?: unknown;
 }
 
 const globalCache = globalThis as typeof globalThis & {
   __irvePointsCache?: IRVEPointsCacheState;
 };
+
+// In development, a timer kept across hot reloads would keep calling the old dataset loader.
+if (process.env.NODE_ENV === "development" && globalCache.__irvePointsCache) {
+  clearInterval(globalCache.__irvePointsCache.timer);
+  delete globalCache.__irvePointsCache;
+}
 
 const state = (globalCache.__irvePointsCache ??= {});
 
@@ -37,9 +47,9 @@ function toArrayBuffer(buffer: Buffer): ArrayBuffer {
 }
 
 export function getIRVEPointsRefreshIntervalSeconds() {
-  const parsed = Number.parseInt(process.env.PARQUET_REFRESH_INTERVAL_SECONDS ?? "", 10);
+  const parsed = Number(process.env.IRVE_REFRESH_INTERVAL_SECONDS);
 
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_REFRESH_INTERVAL_SECONDS;
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : DEFAULT_REFRESH_INTERVAL_SECONDS;
 }
 
 function getRefreshIntervalMs() {
@@ -59,8 +69,14 @@ async function refreshCache() {
     return state.refreshPromise;
   }
 
+  if (state.lastRefreshAttemptAt != null && Date.now() - state.lastRefreshAttemptAt < getRefreshIntervalMs()) {
+    if (state.response) return state.response;
+    throw state.lastRefreshError;
+  }
+
+  state.lastRefreshAttemptAt = Date.now();
   state.refreshPromise = loadIRVEDataset()
-    .then(({ stations, stationsByKey }) => {
+    .then(({ stations, stationsByKey, applicableTariffs = new Map() }) => {
       const loadedAt = Date.now();
       const payload: IRVEPointsPayload = {
         stations,
@@ -76,6 +92,7 @@ async function refreshCache() {
         loadedAt,
         total: stations.length,
         stationsByKey,
+        applicableTariffs,
       };
       response.brotliBody = toArrayBuffer(
         brotliCompressSync(response.body, {
@@ -89,6 +106,10 @@ async function refreshCache() {
       state.response = response;
 
       return response;
+    })
+    .catch((error: unknown) => {
+      state.lastRefreshError = error;
+      throw error;
     })
     .finally(() => {
       state.refreshPromise = undefined;
@@ -111,11 +132,7 @@ function ensureRefreshTimer() {
   state.timer.unref?.();
 }
 
-interface GetCachedIRVEPointsResponseOptions {
-  refreshStale?: boolean;
-}
-
-export async function getCachedIRVEPointsResponse(options: GetCachedIRVEPointsResponseOptions = {}) {
+export async function getCachedIRVEPointsResponse() {
   ensureRefreshTimer();
 
   if (!state.response) {
@@ -123,14 +140,6 @@ export async function getCachedIRVEPointsResponse(options: GetCachedIRVEPointsRe
   }
 
   if (Date.now() - state.response.loadedAt >= getRefreshIntervalMs()) {
-    if (options.refreshStale) {
-      return refreshCache().catch((error: unknown) => {
-        console.error("Failed to refresh stale IRVE points cache", error);
-
-        return state.response as CachedResponse;
-      });
-    }
-
     void refreshCache().catch((error: unknown) => {
       console.error("Failed to refresh stale IRVE points cache", error);
     });

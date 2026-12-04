@@ -400,6 +400,13 @@ body {
   animation: irve-cluster-enter 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
+.irve-quality-controls { display: grid; gap: 1rem; }
+.irve-quality-controls__item { border-left: 4px solid; padding-left: .75rem; }
+.irve-quality-controls__item small { color: #666; }
+.irve-quality-controls p { margin: 0; }
+.irve-station-quality { border-left: 4px solid; background: #f6f6f6; padding: .75rem; margin-bottom: 1rem; font-size: .8rem; }
+.irve-station-quality p { margin: .5rem 0 0; }
+
 .irve-cluster:hover {
   transform: scale(1.1);
   background: rgba(37, 99, 235, 0.95);
@@ -439,23 +446,8 @@ body {
   transform-origin: 50% calc(100% + var(--irve-point-tip-height));
 }
 
-.irve-point-card.is-selected::after {
-  content: "";
-  position: absolute;
-  inset: -3px;
-  border-radius: 24px;
-  border: 3px solid #000091;
-  pointer-events: none;
-}
-
-
-.irve-point-card.is-selected .irve-point-card__tip {
-  border-top-color: #000091;
-}
-
 .irve-point-anchor {
   --irve-point-tip-height: 12px;
-  --irve-point-tip-overlap: 2px;
   position: absolute;
   top: 0;
   left: 0;
@@ -468,11 +460,39 @@ body {
   position: relative;
   min-width: 40px;
   width: fit-content;
+  overflow: visible;
+  filter: drop-shadow(0 4px 8px #0f172a33);
+}
+
+.irve-point-card__body {
   display: flex;
   flex-direction: column;
-  align-items: stretch;
-  overflow: visible;
+  border-radius: 20px;
+  overflow: hidden;
+  background: #f8fafc;
 }
+
+.irve-point-card .irve-point-card__shape {
+  z-index: 3;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: calc(100% + var(--irve-point-tip-height));
+  overflow: visible;
+  pointer-events: none;
+}
+
+.irve-point-card__outline,
+.irve-point-card__selection {
+  fill: none;
+  stroke: #475569;
+  stroke-width: 2px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.irve-point-card__selection { stroke: #000091; stroke-width: 4px; }
+.irve-point-card.is-external .irve-point-card__outline { stroke-dasharray: 4 3; }
 
 .irve-point-card__primary {
   min-height: 34px;
@@ -485,7 +505,6 @@ body {
   font-weight: 700;
   line-height: 1;
   white-space: nowrap;
-  border-radius: 20px 20px 0 0;
   z-index: 2;
 }
 
@@ -500,23 +519,9 @@ body {
   font-size: 0.7rem;
   font-weight: 700;
   line-height: 1;
-  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
-  border-radius: 0 0 20px 20px;
-  z-index: 2;
-  box-shadow: 0 10px 24px #0f172a33;
-}
 
-.irve-point-card__tip {
-  position: absolute;
-  left: 50%;
-  top: calc(100% - var(--irve-point-tip-overlap));
-  z-index: 1;
-  width: 0;
-  height: 0;
-  border-right: 9px solid transparent;
-  border-left: 9px solid transparent;
-  border-top: calc(var(--irve-point-tip-height) + var(--irve-point-tip-overlap)) solid #ffffff;
-  transform: translateX(-50%);
+  z-index: 2;
+
 }
 
 /* ─── Popups ───────────────────────────────────────────── */

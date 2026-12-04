@@ -128,8 +128,10 @@ export function MapViewport({
 
   useEffect(() => {
     window.addEventListener("hashchange", applyHashViewport);
+    window.addEventListener("popstate", applyHashViewport);
     return () => {
       window.removeEventListener("hashchange", applyHashViewport);
+      window.removeEventListener("popstate", applyHashViewport);
     };
   }, [applyHashViewport]);
 
@@ -196,6 +198,7 @@ export function MapViewport({
 
       {activeHeatmapMode === null ? (
         <ClusterLayer
+          isPanelOpen={isPanelOpen}
           clusters={clusters}
           supercluster={supercluster}
           displayMode={mode === "pricing" ? "pricing" : "markers"}

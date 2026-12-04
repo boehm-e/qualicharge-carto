@@ -1,0 +1,12 @@
+{
+  "name": "QualiCharge Carto — préproduction",
+  "description": "Environnement de validation associé à une pull request du fork personnel.",
+  "copy_parent_database_urls": false,
+  "addons": [],
+  "formation": {
+    "web": {
+      "amount": 1,
+      "size": "L"
+    }
+  }
+}

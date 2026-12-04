@@ -1,0 +1,93 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { getConnectorStatusItems } from "@/components/map/tabs/shared";
+import type { DynamicSourceRow, StaticSourceRow } from "./sources/types";
+import type { QualichargeTariff } from "@/types/irve";
+
+const fixtures = vi.hoisted(() => ({
+  staticRows: [] as StaticSourceRow[], dynamicRows: [] as DynamicSourceRow[],
+  tariffs: new Map<string, QualichargeTariff>(),
+}));
+vi.mock("server-only", () => ({}));
+vi.mock("./sources", () => ({ getIRVESourceLoader: () => ({
+  async *streamStaticRows() { yield* fixtures.staticRows; },
+  async *streamDynamicRows() { yield* fixtures.dynamicRows; },
+}) }));
+vi.mock("./tariffs", () => ({
+  loadApplicableTariffsSafely: async () => fixtures.tariffs,
+  toPublicTariff: (tariff: QualichargeTariff | undefined) => tariff,
+}));
+import { loadIRVEDataset } from "./dataset";
+
+const NOW = new Date("2026-11-04T12:00:00Z");
+const staticRow = (id: string, power = 250): StaticSourceRow => ({
+  id_station_itinerance: "FRTSLP1759", id_pdc_itinerance: id, nom_station: "Orange, France",
+  nbre_pdc: 32, puissance_nominale: power, coordonneesXY: "[4.851759,44.112164]",
+  prise_type_combo_ccs: true,
+});
+const status = (id: string, at = "2026-11-04T11:00:00Z"): DynamicSourceRow => ({
+  id_pdc_itinerance: id, horodatage: at, etat_pdc: "en_service", occupation_pdc: "libre",
+});
+const tariff = (id: string, price: number): QualichargeTariff => ({
+  id, raw: "{}", id_pdc_itinerance: [id],
+  parsed: { currency: "EUR", tax_included: "YES", elements: [{ price_components: [{ type: "ENERGY", price }] }] },
+});
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(NOW);
+  fixtures.staticRows = [];
+  fixtures.dynamicRows = [];
+  fixtures.tariffs.clear();
+});
+afterEach(() => vi.useRealTimers());
+
+describe("active station PDC consolidation", () => {
+  it("counts Orange's 32 recent PDCs and CCS connectors instead of 41 static rows", async () => {
+    fixtures.staticRows = Array.from({ length: 41 }, (_, i) => ({ ...staticRow(`PDC${i}`), prise_type_2: i < 8 || i >= 32 }));
+    fixtures.dynamicRows = Array.from({ length: 40 }, (_, i) => status(`PDC${i}`, i < 32 ? "2026-11-04T11:00:00Z" : "2026-03-04T11:00:00Z"));
+    const { stations, stationsByKey } = await loadIRVEDataset();
+    expect(stations).toHaveLength(1);
+    expect(stations[0]).toMatchObject({ pdc_count: 32, summary: { max_power: 250, total_power: 8000 }, dynamic_summary: { pdcs_with_dynamic_count: 32 } });
+    expect(stations[0].pdc_itinerance_ids).toHaveLength(32);
+    const detail = stationsByKey.get("FRTSLP1759")!;
+    expect(detail.pdcs).toHaveLength(32);
+    const connectors = getConnectorStatusItems(detail);
+    expect(connectors.find((c) => c.label === "Combo CCS")?.totalCount).toBe(32);
+    expect(connectors.find((c) => c.label === "Type 2")?.totalCount).toBe(8);
+  });
+
+  it("does not choose an inactive PDC's power, connector types or cheaper tariff", async () => {
+    fixtures.staticRows = [
+      { ...staticRow("OLD", 350), prise_type_chademo: true },
+      staticRow("ACTIVE", 150),
+    ];
+    fixtures.dynamicRows = [status("OLD", "2026-03-04T11:00:00Z"), status("ACTIVE")];
+    fixtures.tariffs.set("OLD", tariff("OLD", 0.01));
+    fixtures.tariffs.set("ACTIVE", tariff("ACTIVE", 0.45));
+    const { stations } = await loadIRVEDataset();
+    expect(stations[0]).toMatchObject({ pdc_count: 1, summary: {
+      max_power: 150, total_power: 150, has_prise_type_chademo: false,
+      applicable_tariff_count: 1, pricing_value: 0.45, pricing_tariff_id: "ACTIVE",
+    } });
+  });
+
+  it("keeps recent PDCs of all powers without equating occupied/out-of-service with inactive", async () => {
+    fixtures.staticRows = [staticRow("BOUNDARY"), staticRow("RECENT"), staticRow("LOW", 22)];
+    fixtures.dynamicRows = [
+      status("BOUNDARY", "2026-10-05T12:00:00Z"),
+      { ...status("RECENT", "2026-10-05T12:00:01Z"), etat_pdc: "hors_service", occupation_pdc: "occupe" },
+      status("LOW"),
+    ];
+    const { stations, stationsByKey } = await loadIRVEDataset();
+    expect(stations[0].pdc_itinerance_ids).toEqual(["RECENT", "LOW"]);
+    expect(stationsByKey.get("FRTSLP1759")?.pdcs[0].dynamic?.etat_pdc).toBe("hors_service");
+  });
+
+  it("still omits stations with no recent status", async () => {
+    fixtures.staticRows = [staticRow("OLD"), staticRow("MISSING")];
+    fixtures.dynamicRows = [status("OLD", "2026-03-04T11:00:00Z")];
+    const { stations, stationsByKey } = await loadIRVEDataset();
+    expect(stations).toEqual([]);
+    expect(stationsByKey.size).toBe(0);
+  });
+});

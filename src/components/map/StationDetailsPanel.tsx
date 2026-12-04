@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 import { Alert } from "@codegouvfr/react-dsfr/Alert";
 import { Tabs } from "@codegouvfr/react-dsfr/Tabs";
+import { getDataQuality, getDataQualityOption } from "@/lib/irve/dataQuality";
 
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import { usePanoramaPicture } from "@/hooks/usePanoramaPicture";
@@ -16,7 +17,7 @@ import { StationConnectorsTab } from "./tabs/StationConnectorsTab";
 import { StationDetailsTab } from "./tabs/StationDetailsTab";
 import { StationEssentialTab } from "./tabs/StationEssentialTab";
 import { StationPricingTab } from "./tabs/StationPricingTab";
-import { getConnectorStatusItems, type StationTabId } from "./tabs/shared";2
+import { getConnectorStatusItems, type StationTabId } from "./tabs/shared";
 
 
 export interface StationDetailsPanelProps {
@@ -26,6 +27,8 @@ export interface StationDetailsPanelProps {
   error: string | null;
   isOpen: boolean;
   onClose: () => void;
+  selectedTabId: StationTabId;
+  onTabChange: (tab: StationTabId) => void;
 }
 
 export function StationDetailsPanel({
@@ -35,13 +38,16 @@ export function StationDetailsPanel({
   error,
   isOpen,
   onClose,
+  selectedTabId,
+  onTabChange,
 }: StationDetailsPanelProps) {
   const { copiedKey, copy, reset } = useCopyToClipboard();
-  const [selectedTabId, setSelectedTabId] = useState<StationTabId>("essentiel");
   const panoramaPicture = usePanoramaPicture(station?.coordonneesXY);
   const paymentTags = useMemo(() => (station ? getPaymentTags(station) : []), [station]);
   const sections = useMemo(() => (station ? buildSections(station) : []), [station]);
   const connectorStatusItems = useMemo(() => (station ? getConnectorStatusItems(station) : []), [station]);
+  const quality = getDataQualityOption(previewStation ?? station ?? {});
+  const isExternal = getDataQuality(previewStation ?? station ?? {}) !== "qualicharge";
 
   useEffect(() => {
     reset();
@@ -74,6 +80,8 @@ export function StationDetailsPanel({
   return (
     <MapSidePanel
       id="station-details"
+      bodyClassName="[overflow-anchor:none]"
+      loadingMessage={isLoading && station ? `Chargement de ${previewStation?.nom_station ?? "la station"}…` : undefined}
       className="z-1210!"
       isOpen={isOpen}
       onClose={onClose}
@@ -85,6 +93,11 @@ export function StationDetailsPanel({
       headerPicture={panoramaPicture?.imageUrl}
       headerPictureHref={panoramaHref}
     >
+      <div className="irve-station-quality" style={{ borderLeftColor: quality.color }}>
+        <strong>{quality.description}</strong>
+        {isExternal && <p>Disponibilité en temps réel inconnue.</p>}
+        {station?.missing_fields?.length ? <p>Certains champs ne sont pas renseignés dans le fichier source. Les informations affichées sont à vérifier.</p> : null}
+      </div>
       {error ? (
         <Alert
           severity="error"
@@ -92,18 +105,11 @@ export function StationDetailsPanel({
           title="Erreur de chargement"
           description={error}
         />
-      ) : isLoading ? (
-        <Alert
-          severity="info"
-          small
-          title="Chargement"
-          description="Récupération des informations complètes de la station."
-        />
       ) : station ? (
         <Tabs
           className="irve-sidepanel__tabs"
           selectedTabId={selectedTabId}
-          onTabChange={(tabId) => setSelectedTabId(tabId as StationTabId)}
+          onTabChange={(tabId) => onTabChange(tabId as StationTabId)}
           tabs={[
             { tabId: "essentiel", label: "Essentiel", iconId: "fr-icon-information-line" },
              { tabId: "connecteurs", label: "Connecteurs", iconId: "fr-icon-flashlight-line" },
@@ -114,6 +120,13 @@ export function StationDetailsPanel({
         >
           {tabComponents[selectedTabId]}
         </Tabs>
+      ) : isLoading ? (
+        <Alert
+          severity="info"
+          small
+          title="Chargement"
+          description="Récupération des informations complètes de la station."
+        />
       ) : null}
     </MapSidePanel>
   );

@@ -21,6 +21,7 @@ function ConnectorAccordion({
   pdcs,
   connectorStatuses,
 }: ConnectorsTabProps["connectorStatusItems"][number]) {
+  const hasDynamicStatus = pdcs.some((pdc) => pdc.pdcStatus != null || pdc.connectorStatus != null);
   const [expanded, setExpanded] = useState(false);
   const contentRef = useRef<HTMLDivElement | null>(null);
   const [contentHeight, setContentHeight] = useState(0);
@@ -66,8 +67,8 @@ function ConnectorAccordion({
             </div>
           </div>
 
-          <Badge noIcon severity={availableCount > 0 ? "success" : "warning"} small>
-            {availableCount} / {totalCount} PDC libres
+          <Badge noIcon severity={!hasDynamicStatus ? "info" : availableCount > 0 ? "success" : "warning"} small>
+            {hasDynamicStatus ? `${availableCount} / ${totalCount} PDC libres` : "Disponibilité inconnue"}
           </Badge>
         </div>
       }
@@ -116,7 +117,7 @@ function ConnectorAccordion({
 
           {!connectorStatuses.some((status) => status != null) ? (
             <p className="mb-0 text-xs! text-(--text-mention-grey)">
-              Pas de statut dynamique specifique pour ce type de prise. Seul l&apos;etat du PDC est disponible.
+              {hasDynamicStatus ? "Pas de statut dynamique spécifique pour ce type de prise. Seul l’état du PDC est disponible." : "Aucune remontée dynamique disponible pour ces points de charge."}
             </p>
           ) : null}
         </div>

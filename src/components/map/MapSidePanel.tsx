@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { Alert } from "@codegouvfr/react-dsfr/Alert";
 import { Button } from "@codegouvfr/react-dsfr/Button";
 
 interface MapSidePanelProps {
@@ -15,6 +16,7 @@ interface MapSidePanelProps {
   className?: string;
   contentClassName?: string;
   bodyClassName?: string;
+  loadingMessage?: string;
   labelledById?: string;
   headerPicture?: string | null;
   headerPictureHref?: string | null;
@@ -32,6 +34,7 @@ export function MapSidePanel({
   className = "",
   contentClassName = "",
   bodyClassName = "",
+  loadingMessage,
   labelledById,
   headerPicture,
   headerPictureHref,
@@ -45,6 +48,7 @@ export function MapSidePanel({
       aria-hidden={!isOpen}
     >
       <div
+        data-map-side-panel-content
         className={`absolute top-0 left-0 bottom-0 w-[var(--irve-map-panel-width)] bg-white text-slate-800 flex flex-col overflow-hidden pointer-events-auto transition-transform duration-[280ms] ease-[cubic-bezier(0.2,0.8,0.2,1)] ${isOpen ? "translate-x-0" : "-translate-x-full"}${contentClassName ? ` ${contentClassName}` : ""}`}
         role="dialog"
         aria-modal="false"
@@ -107,10 +111,20 @@ export function MapSidePanel({
           </div>
         </div>
 
-        <div
-          className={`min-h-0 flex flex-col gap-4 overflow-y-auto p-4 ${bodyClassName ? ` ${bodyClassName}` : ""}`}
-        >
-          {children}
+        <div className="relative min-h-0 flex flex-col" aria-busy={Boolean(loadingMessage)}>
+          <div
+            data-map-side-panel-scroll
+            inert={Boolean(loadingMessage)}
+            aria-hidden={Boolean(loadingMessage)}
+            className={`min-h-0 flex flex-col gap-4 overflow-y-auto p-4 ${bodyClassName ? ` ${bodyClassName}` : ""}`}
+          >
+            {children}
+          </div>
+          {loadingMessage && (
+            <div className="absolute inset-0 z-10 bg-white p-4" role="status">
+              <Alert severity="info" small title="Chargement" description={loadingMessage} />
+            </div>
+          )}
         </div>
       </div>
     </aside>

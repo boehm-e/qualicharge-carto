@@ -1,3 +1,5 @@
+import type { DataQualityMetadata } from "@/lib/irve/dataQuality";
+
 // ============================================================
 // Enums
 // ============================================================
@@ -225,7 +227,7 @@ export interface QualichargeEVSEStationSummary {
   applicable_tariff_count: number;
 }
 
-export interface QualichargeEVSEConsolidated extends QualichargeEVSEStationBase {
+export interface QualichargeEVSEConsolidated extends QualichargeEVSEStationBase, DataQualityMetadata {
   pdcs: QualichargeEVSEPdc[];
   summary: QualichargeEVSEStationSummary;
 }

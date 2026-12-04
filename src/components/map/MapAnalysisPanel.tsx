@@ -46,8 +46,7 @@ export function MapAnalysisPanel({
       isOpen={isOpen}
       onClose={onClose}
       eyebrow="Carte de recharge"
-      title="Qualité de service"
-      subtitle="Analysez la performance du réseau avec des vues thématiques et une légende interprétable."
+      title="Informations sur la carte"
     >
       <Card
         title="Mode d'analyse"

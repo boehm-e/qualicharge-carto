@@ -52,7 +52,7 @@ export function StationPricingTab({ station, mapPricingSummary }: StationPricing
         <Notice
           severity="info"
           title="Tarif inconnu"
-          description="Le tarif applicable à cette station n'a pas été transmis par son opérateur."
+          description="Aucun tarif OCPI n’a pu être associé aux points de charge de cette station dans les sources chargées."
         />
       ) : null}
 
@@ -66,7 +66,6 @@ export function StationPricingTab({ station, mapPricingSummary }: StationPricing
           <Card
             key={tariff.id}
             title={getTariffCardTitle(entry, sortedTariffs.length)}
-            // title={`Tarif : "${getTariffDisplayId(tariff)}"${getTariffVersionDate(tariff) ? ` version du ${getTariffVersionDate(tariff)}` : ""}`}
             end={
               <div className="irve-tariff-reader">
                 {validityText ? (
