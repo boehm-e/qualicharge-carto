@@ -6,6 +6,9 @@ const basePath = shouldUseBasePath ? `/${repo}` : '';
 
 
 const nextConfig: NextConfig = {
+  outputFileTracingIncludes: {
+    "/api/irve/**/*": ["./data/geography/*.geojson.gz"],
+  },
   images: {
     unoptimized: true,
   },
