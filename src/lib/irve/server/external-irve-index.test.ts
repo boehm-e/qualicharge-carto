@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ExternalIndexBuilder, isUsableExternalLocation } from "./external-irve-index";
 import { DEFAULT_MAP_FILTERS, matchesStationFilters } from "../mapFilters";
 import type { QualichargeTariff } from "@/types/irve";
+vi.mock("server-only", () => ({}));
 
 const row = (overrides: Record<string, unknown> = {}) => ({
   id_station_itinerance: "STATION1", id_pdc_itinerance: "PDC1", nom_station: "Externe",
@@ -53,6 +54,21 @@ describe("external IRVE index", () => {
     expect(stations).toHaveLength(2);
     expect(stations[0].missing_fields).toContain("nom_station");
     expect(stations[0].nom_station).toBe("Station sans nom");
+  });
+
+  it("drops PDCs located outside the French territory and counts them apart from invalid coordinates", () => {
+    const builder = new ExternalIndexBuilder();
+    builder.add(row({ coordonneesXY: "[-0.12,51.5]" }), "incomplete", 0); // London
+    builder.add(row(), "incomplete", 1);
+    builder.add(row({ id_pdc_itinerance: "PDC2", puissance_nominale: 350, coordonneesXY: "[12.5,41.9]" }), "incomplete", 2); // Rome
+    builder.add(row({ id_station_itinerance: "TAHITI", id_pdc_itinerance: "PDC3", coordonneesXY: "[-149.5,-17.65]" }), "incomplete", 3);
+    const { stations, index, counts } = builder.finish();
+
+    expect(stations.map((station) => station.station_key)).toEqual(["external:incomplete:STATION1", "external:incomplete:TAHITI"]);
+    expect(stations[0]).toMatchObject({ pdc_count: 1, summary: { max_power: 7.4 } });
+    // PDC1 was first seen abroad: that row must not hide the valid one as a duplicate.
+    expect(index.get("external:incomplete:STATION1")?.rows).toEqual([1]);
+    expect(counts.incomplete).toMatchObject({ rows: 4, displayedPdcs: 2, outsideTerritory: 2, invalidCoordinates: 0, duplicates: 0 });
   });
 
   it.each(["[2, null]", "[2, 91]", "[181, 40]", "[2, false]", "invalid"])("does not place malformed coordinates %s on the map", (coords) => {
