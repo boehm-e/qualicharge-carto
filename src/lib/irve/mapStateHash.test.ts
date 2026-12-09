@@ -51,18 +51,26 @@ describe("shared map state", () => {
     expect(formatMapStateHash(parseMapStateHash(""))).toBe("#mode=disponibilite");
   });
 
-  it.each(["markers", "pricing", "plugCount"])("restores the %s picker value", (mode) => {
+  it.each(["markers", "pricing"])("restores the %s picker value", (mode) => {
     expect(parseMapStateHash(`#mode=${mode}`).mode).toBe(mode);
   });
 
   it.each([
     ["disponibilite", "markers"],
     ["tarification", "pricing"],
-    ["capacite-totale", "plugCount"],
   ] as const)("uses the French URL value %s", (label, mode) => {
     expect(parseMapStateHash(`#mode=${label}`).mode).toBe(mode);
     const hash = formatMapStateHash({ ...parseMapStateHash(""), mode });
     expect(new URLSearchParams(hash.slice(1)).get("mode")).toBe(label);
+  });
+
+  it.each(["capacite-totale", "plugCount"])("falls back to availability for removed mode %s without losing station or filters", mode => {
+    const state = parseMapStateHash(`#mode=${mode}&station=FR1&tab=details&power=slow`);
+    expect(state.mode).toBe("markers");
+    expect(state.stationKey).toBe("FR1");
+    expect(state.stationTab).toBe("details");
+    expect(state.filters.power).toEqual(["slow"]);
+    expect(formatMapStateHash(state)).toContain("mode=disponibilite");
   });
 
   it("shares selected quality layers, including disabling every layer", () => {
