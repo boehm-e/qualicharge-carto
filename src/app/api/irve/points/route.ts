@@ -15,19 +15,11 @@ function matchesETag(ifNoneMatch: string | null, etag: string) {
   return ifNoneMatch?.split(",").some((value) => value.trim() === etag || value.trim() === "*") ?? false;
 }
 
-function getContentLength(body: ArrayBuffer | string) {
-  return String(typeof body === "string" ? Buffer.byteLength(body) : body.byteLength);
-}
-
 async function getIRVEPointsResponseContext(request: Request) {
   const cached = await getCachedIRVEPointsResponse();
-  const acceptedEncoding = request.headers.get("accept-encoding") ?? "";
-  const supportsBrotli = acceptedEncoding.includes("br");
-  const supportsGzip = acceptedEncoding.includes("gzip");
   const cacheAgeSeconds = getCacheAgeSeconds(cached.loadedAt);
   const sharedMaxAgeSeconds = getSharedMaxAgeSeconds(cached.loadedAt);
-  const body = supportsBrotli ? cached.brotliBody : supportsGzip ? cached.gzipBody : cached.body;
-  const baseHeaders = {
+  const headers = {
     "Cache-Control": `public, max-age=0, s-maxage=${sharedMaxAgeSeconds}, must-revalidate`,
     "CDN-Cache-Control": `public, max-age=${sharedMaxAgeSeconds}, must-revalidate`,
     "Content-Type": "application/json; charset=utf-8",
@@ -38,17 +30,11 @@ async function getIRVEPointsResponseContext(request: Request) {
     "X-IRVE-Cache-TTL": String(sharedMaxAgeSeconds),
     "X-IRVE-Station-Count": String(cached.total),
   };
-  const encodedHeaders = {
-    ...baseHeaders,
-    "Content-Length": getContentLength(body),
-    ...(supportsBrotli ? { "Content-Encoding": "br" } : supportsGzip ? { "Content-Encoding": "gzip" } : {}),
-  };
-
+  // Next.js strips Content-Encoding from route responses and compresses the JSON itself.
   return {
-    body,
-    headers: encodedHeaders,
+    body: cached.body,
+    headers,
     isNotModified: matchesETag(request.headers.get("if-none-match"), cached.etag),
-    notModifiedHeaders: baseHeaders,
   };
 }
 
@@ -58,7 +44,7 @@ export async function HEAD(request: Request) {
 
     return new Response(null, {
       status: context.isNotModified ? 304 : 200,
-      headers: context.notModifiedHeaders,
+      headers: context.headers,
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unable to load IRVE data";
@@ -74,7 +60,7 @@ export async function GET(request: Request) {
     if (context.isNotModified) {
       return new Response(null, {
         status: 304,
-        headers: context.notModifiedHeaders,
+        headers: context.headers,
       });
     }
 

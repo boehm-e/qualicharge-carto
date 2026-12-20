@@ -13,14 +13,20 @@ export interface UseStationDetailsResult {
 
 export function useStationDetails(stationKey: string | null): UseStationDetailsResult {
   const [station, setStation] = useState<QualichargeEVSEConsolidated | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(Boolean(stationKey));
   const [error, setError] = useState<string | null>(null);
+  const [previousStationKey, setPreviousStationKey] = useState(stationKey);
+
+  // Reset before rendering a different station, rather than in the fetch effect.
+  if (previousStationKey !== stationKey) {
+    setPreviousStationKey(stationKey);
+    setStation(null);
+    setIsLoading(Boolean(stationKey));
+    setError(null);
+  }
 
   useEffect(() => {
     if (!stationKey) {
-      setStation(null);
-      setIsLoading(false);
-      setError(null);
       return;
     }
 
@@ -28,9 +34,6 @@ export function useStationDetails(stationKey: string | null): UseStationDetailsR
     const controller = new AbortController();
 
     async function loadStation() {
-      setIsLoading(true);
-      setError(null);
-
       try {
         const response = await fetch(withBasePath(`/api/irve/stations/${encodeURIComponent(key)}/`), {
           cache: "no-store",
@@ -43,7 +46,9 @@ export function useStationDetails(stationKey: string | null): UseStationDetailsR
         }
 
         const payload = (await response.json()) as QualichargeEVSEConsolidated;
-        setStation(payload);
+        if (!controller.signal.aborted) {
+          setStation(payload);
+        }
       } catch (requestError) {
         if (controller.signal.aborted) {
           return;

@@ -106,3 +106,25 @@ describe("refresh request limits", () => {
     expect(loadIRVEDatasetMock).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("IRVE points HTTP response", () => {
+  it.each(["gzip", "br", "gzip, deflate, br, zstd", "identity"])(
+    "leaves compression to Next.js for %s and preserves conditional requests",
+    async (encoding) => {
+      loadIRVEDatasetMock.mockResolvedValue({ stations: [], stationsByKey: new Map() });
+      const { GET, HEAD } = await import("@/app/api/irve/points/route");
+      const url = "https://example.org/api/irve/points/";
+      const headers = new Headers({ "Accept-Encoding": encoding });
+      const response = await GET(new Request(url, { headers }));
+      expect(response.status).toBe(200);
+      expect(response.headers.has("Content-Encoding")).toBe(false);
+      expect(await response.json()).toMatchObject({ stations: [], total: 0 });
+      const etag = response.headers.get("ETag");
+      expect(etag).toBeTruthy();
+      headers.set("If-None-Match", etag!);
+      expect((await GET(new Request(url, { headers }))).status).toBe(304);
+      expect((await HEAD(new Request(url, { method: "HEAD", headers }))).status).toBe(304);
+      expect(loadIRVEDatasetMock).toHaveBeenCalledTimes(1);
+    }
+  );
+});
