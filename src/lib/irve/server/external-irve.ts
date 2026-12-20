@@ -1,5 +1,4 @@
 import "server-only";
-import { gzipSync } from "node:zlib";
 import { getCachedIRVEPointsResponse } from "./points-cache";
 import { consolidateStation } from "./stations/consolidate";
 import { ExternalIndexBuilder, normalizeExternalRow } from "./external-irve-index";
@@ -17,8 +16,12 @@ async function buildDataset(blocks: Buffer[], primary: Primary) {
     for (const row of await readPanBlock(block)) builder.add(row, "incomplete", index++);
   }
   const dataset = builder.finish();
-  const gzip = gzipSync(JSON.stringify({ stations: dataset.stations, total: dataset.stations.length, counts: dataset.counts }), { level: 4 });
-  return { ...dataset, gzip, blocks, tariffs: primary.applicableTariffs, primaryLoadedAt: primary.loadedAt };
+  const body = new TextEncoder().encode(JSON.stringify({
+    stations: dataset.stations,
+    total: dataset.stations.length,
+    counts: dataset.counts,
+  }));
+  return { ...dataset, body, blocks, tariffs: primary.applicableTariffs, primaryLoadedAt: primary.loadedAt };
 }
 
 type Dataset = Awaited<ReturnType<typeof buildDataset>>;

@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { gunzipSync } from "node:zlib";
 
 const mocks = vi.hoisted(() => ({ primary: vi.fn(), fetch: vi.fn() }));
 vi.mock("server-only", () => ({}));
@@ -25,7 +24,7 @@ describe("server PAN import", () => {
     expect(a).toBe(b);
     expect(mocks.fetch).toHaveBeenCalledTimes(1);
     expect(mocks.fetch.mock.calls[0][0]).toBe("https://proxy.transport.data.gouv.fr/resource/consolidation-transport-irve-statique");
-    const station = JSON.parse(gunzipSync(a!.gzip).toString()).stations[0];
+    const station = JSON.parse(new TextDecoder().decode(a!.body)).stations[0];
     expect(station.pdc_itinerance_ids).toEqual(["PDC2","PDC5"]);
     expect((await getExternalStation(station.station_key))?.pdcs.map(p => p.id_pdc_itinerance)).toEqual(["PDC2","PDC5"]);
     const primary = await mocks.primary();
@@ -40,6 +39,39 @@ describe("server PAN import", () => {
     const { getExternalDataset } = await import("./external-irve");
     await expect(getExternalDataset()).rejects.toThrow("PAN HTTP 503");
     await expect(getExternalDataset()).rejects.toThrow("PAN HTTP 503");
+    expect(mocks.fetch).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("external IRVE HTTP response", () => {
+  it("streams whitespace while loading, then returns the same JSON from cache", async () => {
+    const { GET } = await import("@/app/api/irve/external/route");
+    const pending = Promise.withResolvers<Response>();
+    mocks.fetch.mockReturnValueOnce(pending.promise);
+    const cold = await GET();
+    const reader = cold.clone().body!.getReader();
+    expect(new TextDecoder().decode((await reader.read()).value)).toBe(" ");
+    void reader.cancel();
+    pending.resolve(csv(row("PDC2")));
+    const payload = await cold.json();
+    expect(payload).toMatchObject({ total: 1, stations: [{ pdc_itinerance_ids: ["PDC2"] }] });
+    const cached = await GET();
+    expect(await cached.json()).toEqual(payload);
+    expect(mocks.fetch).toHaveBeenCalledTimes(1);
+    for (const response of [cold, cached]) {
+      expect(response.headers.has("content-encoding")).toBe(false);
+      expect(response.headers.get("cache-control")).toBe("no-store");
+    }
+  });
+
+  it("keeps a failed cold import readable as JSON and throttles retries", async () => {
+    const { GET } = await import("@/app/api/irve/external/route");
+    const pending = Promise.withResolvers<Response>();
+    mocks.fetch.mockReturnValueOnce(pending.promise);
+    const cold = await GET();
+    pending.resolve(new Response("unavailable", { status: 503 }));
+    expect(await cold.json()).toEqual({ error: "PAN HTTP 503" });
+    expect((await GET()).status).toBe(503);
     expect(mocks.fetch).toHaveBeenCalledTimes(1);
   });
 });

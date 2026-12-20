@@ -69,8 +69,8 @@ ignored. The index is reused from the shared primary cache, without extra calls 
 Open Data. Its refresh also invalidates external pricing on the next request.
 
 External data is requested only when an external layer is activated. The server
-retains map summaries, compressed payload and row indexes, not all full station
-details. Details are read from the snapshot on demand. PAN updates and
+retains map summaries, serialized JSON and row indexes. Next.js handles HTTP
+compression. Details are read from the snapshot on demand. PAN updates and
 changes to the QualiCharge cache invalidate the external cache
 on its next request. Concurrent loads are deduplicated. Upstream failures produce a
 retryable warning without preventing the QualiCharge map from loading.
