@@ -7,6 +7,7 @@ import type { StaticSourceRow } from "./sources/types";
 import type { ApplicableTariffsByPdc } from "./tariffs/types";
 import { toPublicTariff } from "./tariffs";
 import { getStationMarkerPricing } from "@/lib/irve/tariffs";
+import { locatePdc, parseCoordinates } from "./french-territory";
 
 export type ExternalSourceRow = StaticSourceRow & Record<string, unknown>;
 const MISSING_CHECKS = ["id_station_itinerance", "id_pdc_itinerance", "nom_station", "adresse_station", "nom_operateur", "puissance_nominale", "condition_acces", "horaires"] as const;
@@ -22,12 +23,7 @@ export function normalizeExternalRow(row: ExternalSourceRow, tariffs?: Applicabl
 }
 
 export function isUsableExternalLocation(value: string) {
-  try {
-    const coords: unknown = JSON.parse(value);
-    if (!Array.isArray(coords) || coords.length !== 2 || coords.some((v) => v === null || v === "" || typeof v === "boolean")) return false;
-    const [lng, lat] = coords.map(Number);
-    return Number.isFinite(lng) && Number.isFinite(lat) && Math.abs(lng) <= 180 && Math.abs(lat) <= 90;
-  } catch { return false; }
+  return parseCoordinates(value) !== null;
 }
 
 export class ExternalIndexBuilder {
@@ -36,7 +32,7 @@ export class ExternalIndexBuilder {
   private index = new Map<string, { quality: ExternalDataQuality; rows: number[] }>();
   private pricingPdcs = new Map<string, QualichargeEVSEPdc[]>();
   readonly counts = {
-    incomplete: { rows: 0, displayedPdcs: 0, duplicates: 0, invalidCoordinates: 0 },
+    incomplete: { rows: 0, displayedPdcs: 0, duplicates: 0, invalidCoordinates: 0, outsideTerritory: 0 },
   };
   private now = new Date();
 
@@ -48,7 +44,9 @@ export class ExternalIndexBuilder {
     const pdcId = validId(row.id_pdc_itinerance);
     if (pdcId && this.seen.has(pdcId.toUpperCase())) { stats.duplicates++; return; }
     const pdc = normalizeExternalRow(row, this.tariffs);
-    if (!isUsableExternalLocation(pdc.coordonneesXY)) { stats.invalidCoordinates++; return; }
+    const location = locatePdc(pdc.coordonneesXY);
+    if (location === "invalid") { stats.invalidCoordinates++; return; }
+    if (location === "outside") { stats.outsideTerritory++; return; }
     if (pdcId) this.seen.add(pdcId.toUpperCase());
     const identity = validId(row.id_station_itinerance) || pdcId || `row-${rowIndex}`;
     const key = `external:${quality}:${identity}`;
