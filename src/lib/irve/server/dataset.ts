@@ -5,6 +5,7 @@ import { isRecentDynamicStatus } from "@/lib/irve/dynamic-status";
 import { consolidateStation, createMapStation, getDynamicSummary, getStationKey } from "./stations/consolidate";
 import { getDynamicKey, loadDynamicRows } from "./stations/dynamic-rows";
 import { toStaticRow } from "./stations/static-row";
+import { locatePdc } from "./french-territory";
 import { loadApplicableTariffsSafely, toPublicTariff } from "./tariffs";
 import type { QualichargeEVSEConsolidated, QualichargeEVSEPdc } from "@/types/irve";
 import type { IRVEMapStation } from "@/types/irve-runtime";
@@ -28,9 +29,15 @@ export async function loadIRVEDataset() {
     loadApplicableTariffsSafely(now),
   ]);
   const stationMap = new Map<string, QualichargeEVSEPdc[]>();
+  const excludedLocations = { invalid: 0, outside: 0 };
 
   for await (const row of sourceLoader.streamStaticRows()) {
     const staticRow = toStaticRow(row);
+    const location = locatePdc(staticRow.coordonneesXY);
+    if (location !== "inside") {
+      excludedLocations[location]++;
+      continue;
+    }
 
     addPdcToStation(stationMap, {
       ...staticRow,
@@ -65,5 +72,6 @@ export async function loadIRVEDataset() {
     }
   }
 
+  if (excludedLocations.invalid || excludedLocations.outside) console.info("[IRVE] PDCs excluded by geography", excludedLocations);
   return { stations, stationsByKey, applicableTariffs };
 }

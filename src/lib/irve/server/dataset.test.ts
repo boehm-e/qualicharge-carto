@@ -42,6 +42,24 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("active station PDC consolidation", () => {
+  it("drops PDCs located outside the French territory before grouping stations", async () => {
+    const elsewhere = (id: string, coordonneesXY: string) => ({ ...staticRow(id), id_station_itinerance: id, coordonneesXY });
+    fixtures.staticRows = [
+      staticRow("FRENCH", 22),
+      { ...staticRow("LONDON", 350), coordonneesXY: "[-0.12,51.5]" }, // same station as FRENCH
+      elsewhere("TAHITI", "[-149.5,-17.65]"),
+      elsewhere("ROME", "[12.5,41.9]"),
+      elsewhere("BROKEN", "not coordinates"),
+    ];
+    fixtures.dynamicRows = fixtures.staticRows.map((row) => status(String(row.id_pdc_itinerance)));
+
+    const { stations, stationsByKey } = await loadIRVEDataset();
+
+    expect([...stationsByKey.keys()].sort()).toEqual(["FRTSLP1759", "TAHITI"]);
+    expect(stations).toHaveLength(2);
+    expect(stationsByKey.get("FRTSLP1759")?.pdcs.map((pdc) => pdc.id_pdc_itinerance)).toEqual(["FRENCH"]);
+    expect(stations.find((station) => station.station_key === "FRTSLP1759")).toMatchObject({ pdc_count: 1, summary: { max_power: 22 } });
+  });
   it("counts Orange's 32 recent PDCs and CCS connectors instead of 41 static rows", async () => {
     fixtures.staticRows = Array.from({ length: 41 }, (_, i) => ({ ...staticRow(`PDC${i}`), prise_type_2: i < 8 || i >= 32 }));
     fixtures.dynamicRows = Array.from({ length: 40 }, (_, i) => status(`PDC${i}`, i < 32 ? "2026-11-04T11:00:00Z" : "2026-03-04T11:00:00Z"));

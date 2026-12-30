@@ -47,6 +47,25 @@ filtered-out stations are closed once the dataset and search filters have loaded
 
 ## Data Environment
 
+### French territorial coverage
+
+Both QualiCharge and external PDCs are filtered **on the Next.js server, before station
+grouping** using the [data.gouv.fr administrative polygons](https://www.data.gouv.fr/datasets/contours-administratifs)
+(2026, 50 m generalization). Metropolitan France, Corsica, the DROM, COM,
+New Caledonia, TAAF and Clipperton are included. Invalid coordinates and coordinates
+outside these polygons are excluded from map results, clusters, counters and station details.
+Other selection rules (including recent QualiCharge statuses) still apply.
+
+The compressed 1.1 MB reference file is bundled in `data/geography`, loaded and indexed
+once per server module, and never sent to the browser. No extra network request is required
+when the map loads or the station cache refreshes. Holes in polygons are excluded and no
+geographic buffer is applied. Simplified coastlines and inaccurate source
+coordinates can still reject valid coastal/border locations: this is a location filter,
+not a correction of the source coordinates.
+
+External payloads expose the rejected PDC count as `counts.incomplete.outsideTerritory`;
+primary refreshes log rejected locations. See [source and license](data/geography/README.md).
+
 ### Local external IRVE layers
 
 QualiCharge and **Données potentiellement incomplètes** are enabled by default.
