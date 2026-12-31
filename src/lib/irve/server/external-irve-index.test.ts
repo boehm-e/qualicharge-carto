@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { ExternalIndexBuilder, isUsableExternalLocation } from "./external-irve-index";
-import { DEFAULT_MAP_FILTERS, matchesStationFilters, POWER_FILTER_OPTIONS } from "../mapFilters";
+import { DEFAULT_MAP_FILTERS, getPowerFilterOptions, matchesStationFilters, POWER_FILTER_OPTIONS } from "../mapFilters";
 import type { QualichargeTariff } from "@/types/irve";
 vi.mock("server-only", () => ({}));
 
@@ -86,6 +86,17 @@ describe("external IRVE index", () => {
     expect(matchesStationFilters(station, DEFAULT_MAP_FILTERS)).toBe(true);
     expect(matchesStationFilters(station, { power: ["slow"] })).toBe(true);
     expect(matchesStationFilters(station, { power: ["veryFast"] })).toBe(false);
+  });
+
+  it("only offers the unknown power filter when at least one station lacks a power value", () => {
+    const index = new ExternalIndexBuilder();
+    index.add(row(), "incomplete", 0);
+    index.add(row({ id_station_itinerance: "STATION2", id_pdc_itinerance: "PDC2", puissance_nominale: "" }), "incomplete", 1);
+    const { stations } = index.finish();
+    const knownOptions = POWER_FILTER_OPTIONS.filter(option => option.id !== "unknown");
+    expect(getPowerFilterOptions([])).toEqual(knownOptions);
+    expect(getPowerFilterOptions([stations[0]])).toEqual(knownOptions);
+    expect(getPowerFilterOptions(stations)).toEqual(POWER_FILTER_OPTIONS);
   });
 
   it.each([

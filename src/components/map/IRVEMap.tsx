@@ -13,7 +13,7 @@ import {
   type MapDisplayMode,
 } from "@/lib/irve/mapModes";
 import { isModalDismissed, MODAL_DISMISSAL_KEYS } from "@/lib/modal-preferences";
-import { DEFAULT_MAP_FILTERS, matchesStationFilters } from "@/lib/irve/mapFilters";
+import { DEFAULT_MAP_FILTERS, getPowerFilterOptions, matchesStationFilters } from "@/lib/irve/mapFilters";
 import { LoadingOverlay } from "./LoadingOverlay";
 import { MapAnalysisPanel } from "./MapAnalysisPanel";
 import { MapFiltersPanel } from "./MapFiltersPanel";
@@ -38,7 +38,16 @@ export default function IRVEMap() {
   const onlyStationsWithPrice = urlState.onlyStationsWithPrice;
   const setMapDisplayMode = (mode: MapDisplayMode) => updateState({ mode });
   const setOnlyStationsWithPrice = (value: boolean) => updateState({ onlyStationsWithPrice: value });
-  const filters = urlState.filters;
+  const pricedOnly = mapDisplayMode === "pricing" && onlyStationsWithPrice;
+  const modeStations = useMemo(
+    () => pricedOnly ? stations.filter(station => station.summary.pricing_value !== null) : stations,
+    [stations, pricedOnly],
+  );
+  const powerOptions = useMemo(() => getPowerFilterOptions(modeStations), [modeStations]);
+  // A shared link can select a power band unavailable in the current mode.
+  const filters = useMemo(() => ({
+    power: urlState.filters.power.filter(id => powerOptions.some(option => option.id === id)),
+  }), [urlState.filters, powerOptions]);
   const activeFilterCount = filters.power.length;
 
   const mapModes = MAP_MODES;
@@ -47,20 +56,10 @@ export default function IRVEMap() {
     [mapModes, mapDisplayMode]
   );
 
-  const filteredStations = useMemo(() => {
-    return stations.filter((station) => {
-      const matchesFilters = matchesStationFilters(station, filters);
-      if (!matchesFilters) {
-        return false;
-      }
-
-      if (mapDisplayMode === "pricing" && onlyStationsWithPrice) {
-        return station.summary.pricing_value !== null;
-      }
-
-      return true;
-    });
-  }, [filters, mapDisplayMode, onlyStationsWithPrice, stations]);
+  const filteredStations = useMemo(
+    () => filters.power.length ? modeStations.filter(station => matchesStationFilters(station, filters)) : modeStations,
+    [filters, modeStations],
+  );
 
   const uniqueStationCount = useMemo(() => {
     const stationIds = new Set<string>();
@@ -156,10 +155,11 @@ export default function IRVEMap() {
 
       <MapFiltersPanel
         filters={filters}
+        powerOptions={powerOptions}
         stationCount={uniqueStationCount}
         onReset={() => setFilters(() => DEFAULT_MAP_FILTERS)}
-        onTogglePower={(id) => setFilters(({ power }) => ({
-          power: power.includes(id) ? power.filter((value) => value !== id) : [...power, id],
+        onTogglePower={(id) => setFilters(() => ({
+          power: filters.power.includes(id) ? filters.power.filter(value => value !== id) : [...filters.power, id],
         }))}
       />
 

@@ -21,8 +21,18 @@ export const POWER_FILTER_OPTIONS: Array<{
   { id: "unknown", level: 0, label: "Puissance non renseignée" },
 ];
 
+export function hasKnownPower(power: number) {
+  return Number.isFinite(power) && power > 0;
+}
+
+export function getPowerFilterOptions(stations: IRVEMapStation[]) {
+  return stations.some(station => !hasKnownPower(station.summary.max_power))
+    ? POWER_FILTER_OPTIONS
+    : POWER_FILTER_OPTIONS.filter(option => option.id !== "unknown");
+}
+
 function powerBand(power: number): PowerFilterId {
-  if (!Number.isFinite(power) || power <= 0) return "unknown";
+  if (!hasKnownPower(power)) return "unknown";
   if (power >= 350) return "ultraLevel2";
   if (power >= 150) return "ultraLevel1";
   if (power >= 50) return "veryFast";

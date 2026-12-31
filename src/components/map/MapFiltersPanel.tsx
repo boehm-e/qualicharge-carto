@@ -2,11 +2,12 @@
 
 import { Button } from "@codegouvfr/react-dsfr/Button";
 import { Checkbox } from "@codegouvfr/react-dsfr/Checkbox";
-import { POWER_FILTER_OPTIONS, type MapFiltersState, type PowerFilterId } from "@/lib/irve/mapFilters";
+import type { POWER_FILTER_OPTIONS, MapFiltersState, PowerFilterId } from "@/lib/irve/mapFilters";
 import styles from "./MapFiltersPanel.module.css";
 
 interface MapFiltersPanelProps {
   filters: MapFiltersState;
+  powerOptions: typeof POWER_FILTER_OPTIONS;
   stationCount: number;
   onReset: () => void;
   onTogglePower: (value: PowerFilterId) => void;
@@ -16,6 +17,7 @@ const closeFilters = { popoverTarget: "map-filters", popoverTargetAction: "hide"
 
 export function MapFiltersPanel({
   filters,
+  powerOptions,
   stationCount,
   onReset,
   onTogglePower,
@@ -38,7 +40,7 @@ export function MapFiltersPanel({
           nativeButtonProps={closeFilters}
         />
       </header>
-      {POWER_FILTER_OPTIONS.map(({ id, label, description, level }) => (
+      {powerOptions.map(({ id, label, description, level }) => (
         <Checkbox
           key={id}
           className={styles.option}
