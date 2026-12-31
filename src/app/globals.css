@@ -108,10 +108,6 @@ body {
   flex-shrink: 0;
 }
 
-.irve-map-toolbar-panel__actions .fr-badge {
-  white-space: nowrap;
-}
-
 .irve-map-toolbar-panel__filters-btn {
   white-space: nowrap;
 }
@@ -215,78 +211,6 @@ body {
   min-height: 320px;
 }
 
-.irve-filters-panel__summary {
-  display: flex;
-  flex-direction: column;
-  gap: 0.85rem;
-}
-
-.irve-filter-accordion__collapse {
-  overflow: hidden !important;
-  padding-top: 0 !important;
-  padding-bottom: 0 !important;
-}
-
-.irve-filter-accordion__inner {
-  max-height: 0;
-  overflow: hidden;
-  opacity: 0;
-  transition:
-    max-height 0.24s ease,
-    opacity 0.18s ease,
-    padding 0.24s ease;
-}
-
-.irve-filter-accordion__inner.is-expanded {
-  opacity: 1;
-  padding-top: 1rem;
-  padding-bottom: 1.5rem;
-}
-
-.irve-filter-accordion__content {
-  overflow: hidden;
-}
-
-.irve-filters-panel__summary-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-}
-
-.irve-filters-panel__summary-title {
-  margin: 0;
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: #64748b;
-}
-
-.irve-filters-panel__summary-copy strong {
-  font-size: 1.25rem;
-  line-height: 1.2;
-  color: #0f172a;
-}
-
-.irve-filters-panel__summary-copy span {
-  color: #475569;
-  font-size: 0.9rem;
-}
-
-.irve-filters-panel__summary-badges {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-}
-
-.irve-filters-panel__toggles {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
 /* ─── Skeleton (before dynamic import resolves) ────────── */
 .irve-map-skeleton {
   height: 100%;
@@ -364,6 +288,16 @@ body {
 }
 
 /* ─── Loading overlay ──────────────────────────────────── */
+.irve-external-notice {
+  position: absolute;
+  z-index: 1000;
+  right: 1rem;
+  bottom: 2rem;
+  width: min(28rem, calc(100% - 2rem));
+  background: var(--background-default-grey);
+  box-shadow: 0 4px 16px rgb(15 23 42 / 16%);
+}
+
 .irve-loading-overlay {
   pointer-events: none;
 }
@@ -400,10 +334,6 @@ body {
   animation: irve-cluster-enter 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-.irve-quality-controls { display: grid; gap: 1rem; }
-.irve-quality-controls__item { border-left: 4px solid; padding-left: .75rem; }
-.irve-quality-controls__item small { color: #666; }
-.irve-quality-controls p { margin: 0; }
 .irve-station-quality { border-left: 4px solid; background: #f6f6f6; padding: .75rem; margin-bottom: 1rem; font-size: .8rem; }
 .irve-station-quality p { margin: .5rem 0 0; }
 
@@ -492,7 +422,6 @@ body {
 }
 
 .irve-point-card__selection { stroke: #000091; stroke-width: 4px; }
-.irve-point-card.is-external .irve-point-card__outline { stroke-dasharray: 4 3; }
 
 .irve-point-card__primary {
   min-height: 34px;
@@ -620,6 +549,21 @@ body {
 .irve-sidepanel__tabs {
   --tabs-height: auto !important;
   height: auto !important;
+  overflow: visible;
+  transition: none;
+}
+
+/* Let the selected tab size the frame without adding a full-height pseudo-element. */
+.irve-sidepanel__tabs::before {
+  height: auto;
+  align-self: stretch;
+}
+
+.irve-connector .fr-collapse:not(.fr-collapse--expanded) {
+  display: none;
+}
+
+.irve-connector .fr-collapse--expanded {
   overflow: visible;
   transition: none;
 }
@@ -874,7 +818,18 @@ body {
   font-weight: 700;
 }
 
+@media (min-width: 961px) {
+  .irve-map-wrapper:has(aside[aria-hidden="false"]) .irve-external-notice {
+    max-width: calc(100% - var(--irve-map-panel-width) - 2rem);
+  }
+}
+
 @media (max-width: 960px) {
+  .irve-external-notice {
+    top: 4rem;
+    bottom: auto;
+  }
+
   .irve-map-toolbar-shell {
     top: auto;
     right: auto;
@@ -961,10 +916,6 @@ body {
   .irve-map-toolbar-panel__filters-btn.fr-btn--icon-left[class*=" fr-fi-"]::before {
     margin-right: 0;
     margin-left: 0;
-  }
-
-  .irve-map-toolbar-panel__actions .fr-badge {
-    display: none;
   }
 
   .irve-map-address-search {

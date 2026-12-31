@@ -200,12 +200,6 @@ export function getConnectorStatusItems(station: QualichargeEVSEConsolidated): C
       getConnectorStatus: (pdc) => pdc.dynamic?.etat_prise_type_chademo,
     }),
     ...buildConnectorStatusItem({
-      label: "Prise EF",
-      iconPath: withBasePath("/images/prises/prise_type_ef.svg"),
-      predicate: (pdc) => pdc.prise_type_ef,
-      getConnectorStatus: (pdc) => pdc.dynamic?.etat_prise_type_ef,
-    }),
-    ...buildConnectorStatusItem({
       label: "Autre prise",
       iconPath: withBasePath("/images/prises/prise_type_autre.svg"),
       predicate: (pdc) => pdc.prise_type_autre,

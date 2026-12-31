@@ -6,14 +6,13 @@ import { CircleMarker, Marker, Polyline, useMap } from "react-leaflet";
 import L from "leaflet";
 import type SuperclusterType from "supercluster";
 
-import type { IRVEClusterOrPoint, IRVEMapStation, IRVEPointProperties, IRVEClusterAggregates } from "@/types/irve-runtime";
+import type { IRVEClusterOrPoint, IRVEMapStation, IRVEPointProperties } from "@/types/irve-runtime";
 import { isClusterFeature } from "@/hooks/useMapClusters";
 import type { MarkerDisplayMode } from "@/lib/irve/mapModes";
 import { getStationRecencyRanks } from "@/lib/irve/markerOrder";
 import { getPowerTone, getPricingTone } from "@/lib/irve/markerAppearance";
 import { getMarkerCardHtml } from "@/lib/irve/markerMarkup";
 import { observeMarkerShapes } from "@/lib/irve/observeMarkerShapes";
-import { DATA_QUALITY_OPTIONS, getDataQuality, getDataQualityOption } from "@/lib/irve/dataQuality";
 
 import { useMarkerOverlaps } from "@/hooks/useMarkerOverlaps";
 import { layoutSpiderMarkers } from "@/lib/irve/markerOverlap";
@@ -83,7 +82,7 @@ const markerContentBuilders: Record<MarkerDisplayMode, MarkerContentBuilder> = {
 
     return {
       primaryLabel: getPointPowerLabel(station.summary.max_power),
-      secondaryLabel: getDataQuality(station) !== "qualicharge" ? "N/D" : getPointPlugsLabel(
+      secondaryLabel: getPointPlugsLabel(
         station.dynamic_summary.available_count,
         station.dynamic_summary.pdcs_with_dynamic_count
       ),
@@ -114,12 +113,11 @@ function getPointIcon(
   secondaryLabel: string,
   toneColor: string | null,
   isSelected: boolean,
-  isExternal: boolean,
   primaryTextColor?: string | null,
   secondaryTextColor?: string | null,
   isSpread = false,
 ): DivIcon {
-  const cacheKey = `${primaryLabel}|${secondaryLabel}|${toneColor ?? "neutral"}|${primaryTextColor ?? "default"}|${secondaryTextColor ?? "default"}|${isSelected ? "selected" : "default"}|${isExternal ? "external" : "qualicharge"}|${isSpread ? "spread" : "positioned"}`;
+  const cacheKey = `${primaryLabel}|${secondaryLabel}|${toneColor ?? "neutral"}|${primaryTextColor ?? "default"}|${secondaryTextColor ?? "default"}|${isSelected ? "selected" : "default"}|${isSpread ? "spread" : "positioned"}`;
   const cached = pointIconCache.get(cacheKey);
 
   if (cached) {
@@ -129,7 +127,7 @@ function getPointIcon(
   const icon = L.divIcon({
     html: `<div class="irve-point-anchor">${getMarkerCardHtml({
       primaryLabel, secondaryLabel, toneColor, primaryTextColor, secondaryTextColor,
-      isSelected, isExternal,
+      isSelected,
     })}</div>`,
     className: isSpread ? styles.spreadPoint : "",
     iconSize: [0, 0],
@@ -143,7 +141,7 @@ function getPointIcon(
 
 interface ClusterLayerProps {
   clusters: IRVEClusterOrPoint[];
-  supercluster: SuperclusterType<IRVEPointProperties, IRVEClusterAggregates>;
+  supercluster: SuperclusterType<IRVEPointProperties>;
   displayMode?: MarkerDisplayMode;
   selectedStationId?: string | null;
   isPanelOpen?: boolean;
@@ -171,10 +169,8 @@ export function ClusterLayer({
   const size = map.getSize();
   const panelElement = map.getContainer().parentElement?.querySelector<HTMLElement>('[data-map-side-panel-content]');
   const panelWidth = isPanelOpen && size.x >= 768 ? (panelElement?.getBoundingClientRect().width ?? Math.min(704, size.x)) : 0;
-  const legend = map.getContainer().parentElement?.querySelector<HTMLElement>('[aria-label="Légende de la carte"]');
-  const legendTop = legend ? legend.getBoundingClientRect().top - map.getContainer().getBoundingClientRect().top : size.y;
   const top = size.x < 768 ? 80 : 144;
-  const bottom = Math.max(top + 100, Math.min(size.y - 80, legendTop - 16));
+  const bottom = Math.max(top + 100, size.y - 80);
   const layouts = useMemo(() => overlapGroups.map((boxes) => {
     const id = JSON.stringify(boxes.map((box) => box.id));
     return { id, boxes, ...layoutSpiderMarkers(boxes, {
@@ -200,7 +196,7 @@ export function ClusterLayer({
           key={`cluster-${cluster_id}`}
           position={[lat, lng]}
           icon={getClusterIcon(point_count)}
-          title={feature.properties.quality_counts ? DATA_QUALITY_OPTIONS.map(({ id, label }) => `${label} : ${feature.properties.quality_counts?.[id] ?? 0} stations`).join(" · ") : `${point_count} stations`}
+          title={`${point_count} stations`}
           zIndexOffset={point_count}
           eventHandlers={{
             click: () => {
@@ -231,7 +227,6 @@ export function ClusterLayer({
     if (groupedStations.has(p.station_key) && !spreadPosition) return null;
     const isSelected = p.station_key === selectedStationId;
     const markerContent = getMarkerContent(p);
-    const quality = getDataQuality(p);
     const recencyZIndex = (recencyRanks.get(p.station_key) ?? 0) * MARKER_Z_INDEX_STEP;
 
     return (
@@ -244,14 +239,13 @@ export function ClusterLayer({
         }} />}
       <Marker
         position={spreadPosition ?? [lat, lng]}
-        title={`${p.nom_station} · ${getDataQualityOption(p).description}${quality !== "qualicharge" ? " · Disponibilité inconnue" : ""}`}
-        alt={`${p.nom_station} · ${getDataQualityOption(p).label}`}
+        title={p.nom_station}
+        alt={p.nom_station}
         icon={getPointIcon(
           markerContent.primaryLabel,
           markerContent.secondaryLabel,
           markerContent.toneColor,
           isSelected,
-          quality !== "qualicharge",
           markerContent.primaryTextColor,
           markerContent.secondaryTextColor,
           Boolean(spreadPosition),

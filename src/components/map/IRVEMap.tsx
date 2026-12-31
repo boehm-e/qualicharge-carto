@@ -1,11 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Badge } from "@codegouvfr/react-dsfr/Badge";
 import { Button } from "@codegouvfr/react-dsfr/Button";
 import { SegmentedControl } from "@codegouvfr/react-dsfr/SegmentedControl";
 
-import { useMapFiltersState } from "@/hooks/useMapFiltersState";
 import { useIRVEData } from "@/hooks/useIRVEData";
 import { useStationDetails } from "@/hooks/useStationDetails";
 import { useMapUrlState } from "@/hooks/useMapUrlState";
@@ -15,11 +13,10 @@ import {
   type MapDisplayMode,
 } from "@/lib/irve/mapModes";
 import { isModalDismissed, MODAL_DISMISSAL_KEYS } from "@/lib/modal-preferences";
-import { DEFAULT_QUALITIES, matchesStationFilters } from "@/lib/irve/mapFilters";
+import { DEFAULT_MAP_FILTERS, getPowerFilterOptions, matchesStationFilters } from "@/lib/irve/mapFilters";
 import { LoadingOverlay } from "./LoadingOverlay";
 import { MapAnalysisPanel } from "./MapAnalysisPanel";
 import { MapFiltersPanel } from "./MapFiltersPanel";
-import { MapLegend } from "./MapLegend";
 import { MapViewport } from "./MapViewport";
 import { StationDetailsPanel } from "./StationDetailsPanel";
 import { PricingModal, pricingModal } from "../PricingModal";
@@ -31,29 +28,27 @@ import "leaflet-defaulticon-compatibility";
 export default function IRVEMap() {
   const { stations: primaryStations, loadState } = useIRVEData();
   const { state: urlState, updateState, setFilters } = useMapUrlState();
-  const qualities = urlState.filters.qualities ?? DEFAULT_QUALITIES;
-  const needsExternal = qualities.includes("incomplete");
-  const external = useExternalIRVEData(needsExternal);
-  const waitingForLayers = external.isLoading || (qualities.includes("qualicharge") && loadState.status === "loading");
+  const external = useExternalIRVEData();
+  // Keep the primary markers and the selected station visible during a PAN retry.
+  const waitingForLayers = (external.isLoading && !external.isRetrying) || loadState.status === "loading";
   const stations = useMemo(() => waitingForLayers ? [] : [...primaryStations, ...(external.stations ?? [])],
     [waitingForLayers, primaryStations, external.stations]);
-  const [isFiltersOpen, setIsFiltersOpen] = useState(false);
   const [isAnalysisPanelOpen, setIsAnalysisPanelOpen] = useState(false);
   const mapDisplayMode = urlState.mode;
   const onlyStationsWithPrice = urlState.onlyStationsWithPrice;
   const setMapDisplayMode = (mode: MapDisplayMode) => updateState({ mode });
   const setOnlyStationsWithPrice = (value: boolean) => updateState({ onlyStationsWithPrice: value });
-  const {
-    filters,
-    itineranceInputValue,
-    activeFilterCount,
-    setItineranceInputValue,
-    setSelectedOperators,
-    resetFilters,
-    setAccess,
-    togglePower,
-    toggleConnector,
-  } = useMapFiltersState(urlState.filters, setFilters);
+  const pricedOnly = mapDisplayMode === "pricing" && onlyStationsWithPrice;
+  const modeStations = useMemo(
+    () => pricedOnly ? stations.filter(station => station.summary.pricing_value !== null) : stations,
+    [stations, pricedOnly],
+  );
+  const powerOptions = useMemo(() => getPowerFilterOptions(modeStations), [modeStations]);
+  // A shared link can select a power band unavailable in the current mode.
+  const filters = useMemo(() => ({
+    power: urlState.filters.power.filter(id => powerOptions.some(option => option.id === id)),
+  }), [urlState.filters, powerOptions]);
+  const activeFilterCount = filters.power.length;
 
   const mapModes = MAP_MODES;
   const activeMode = useMemo(
@@ -61,55 +56,10 @@ export default function IRVEMap() {
     [mapModes, mapDisplayMode]
   );
 
-  const { operatorOptions, operatorsWithoutTarification } = useMemo(() => {
-    const withTarification = new Set<string>();
-    const withoutTarification = new Set<string>();
-
-    for (const station of stations) {
-      if (station.nom_operateur) {
-        (station.has_tarification ? withTarification : withoutTarification).add(station.nom_operateur);
-      }
-      if (station.nom_amenageur) {
-        (station.has_tarification ? withTarification : withoutTarification).add(station.nom_amenageur);
-      }
-    }
-
-    // If an operator appears in both sets (has some stations with and some without tarification),
-    // it should be considered as having tarification
-    for (const operator of withTarification) {
-      withoutTarification.delete(operator);
-    }
-
-    const enabledOperators = Array.from(withTarification)
-      .sort((a, b) => a.localeCompare(b))
-      .map((name) => ({ value: name, label: name }));
-
-    const disabledOperators = Array.from(withoutTarification)
-      .sort((a, b) => a.localeCompare(b))
-      .map((name) => ({ value: name, label: name }));
-
-    const allOperators = [...enabledOperators, ...disabledOperators];
-
-    return {
-      operatorOptions: allOperators,
-      operatorsWithoutTarification: Array.from(withoutTarification).sort((a, b) => a.localeCompare(b)),
-    };
-  }, [stations]);
-
-  const filteredStations = useMemo(() => {
-    return stations.filter((station) => {
-      const matchesFilters = matchesStationFilters(station, filters);
-      if (!matchesFilters) {
-        return false;
-      }
-
-      if (mapDisplayMode === "pricing" && onlyStationsWithPrice) {
-        return station.summary.pricing_value !== null;
-      }
-
-      return true;
-    });
-  }, [filters, mapDisplayMode, onlyStationsWithPrice, stations]);
+  const filteredStations = useMemo(
+    () => filters.power.length ? modeStations.filter(station => matchesStationFilters(station, filters)) : modeStations,
+    [filters, modeStations],
+  );
 
   const uniqueStationCount = useMemo(() => {
     const stationIds = new Set<string>();
@@ -132,14 +82,11 @@ export default function IRVEMap() {
   } = useStationDetails(visibleSelectedStation?.station_key ?? null);
 
   useEffect(() => {
-    // Wait for both the dataset and the debounced search before deciding that a
-    // linked station is unavailable. Otherwise a shared link loses its selection.
-    if (loadState.status === "done" && !external.isLoading && !external.error && urlState.stationKey && !visibleSelectedStation &&
-        filters.itineranceQuery === urlState.filters.itineranceQuery.trim()) {
+    if (loadState.status === "done" && !external.isLoading && !external.error && urlState.stationKey && !visibleSelectedStation) {
       updateState({ stationKey: null });
     }
-  }, [loadState.status, external.isLoading, external.error, urlState.stationKey, urlState.filters.itineranceQuery, filters.itineranceQuery, visibleSelectedStation, updateState]);
-  const hasOpenPanel = isFiltersOpen || isAnalysisPanelOpen || visibleSelectedStation !== null;
+  }, [loadState.status, external.isLoading, external.error, urlState.stationKey, visibleSelectedStation, updateState]);
+  const hasOpenPanel = isAnalysisPanelOpen || visibleSelectedStation !== null;
 
   return (
     <div className="irve-map-wrapper">
@@ -179,32 +126,18 @@ export default function IRVEMap() {
               size="small"
               iconId="fr-icon-information-line"
               title="Informations sur la carte"
-              onClick={() => {
-                if (isAnalysisPanelOpen === false) {
-                  setIsFiltersOpen(false);
-                }
-                setIsAnalysisPanelOpen((open) => !open);
-              }}
+              onClick={() => setIsAnalysisPanelOpen((open) => !open)}
             />
 
             <Button
-              priority={isFiltersOpen ? "primary" : "secondary"}
+              priority={activeFilterCount ? "primary" : "secondary"}
               iconId="fr-icon-filter-line"
               className="irve-map-toolbar-panel__filters-btn"
-              onClick={() => {
-                if (isFiltersOpen === false) {
-                  setIsAnalysisPanelOpen(false);
-                }
-                setIsFiltersOpen((open) => !open);
-              }}
+              nativeButtonProps={{ popoverTarget: "map-filters", "aria-haspopup": "dialog" }}
+              onClick={() => setIsAnalysisPanelOpen(false)}
             >
-              Filtres
+              Filtres{activeFilterCount > 0 && ` (${activeFilterCount})`}
             </Button>
-            {activeFilterCount > 0 && (
-              <Badge noIcon severity="info">
-                {activeFilterCount} filtre{activeFilterCount > 1 ? "s" : ""}
-              </Badge>
-            )}
           </div>
         </div>
       </div>
@@ -222,28 +155,13 @@ export default function IRVEMap() {
 
       <MapFiltersPanel
         filters={filters}
-        itineranceInputValue={itineranceInputValue}
-        isOpen={isFiltersOpen}
-        activeCount={activeFilterCount}
+        powerOptions={powerOptions}
         stationCount={uniqueStationCount}
-        operatorOptions={operatorOptions}
-        operatorsWithoutTarification={operatorsWithoutTarification}
-        mapDisplayMode={mapDisplayMode}
-        onClose={() => setIsFiltersOpen(false)}
-        onReset={resetFilters}
-        onAccessChange={setAccess}
-        onTogglePower={togglePower}
-        onToggleConnector={toggleConnector}
-        onItineranceQueryChange={setItineranceInputValue}
-        onSelectedOperatorsChange={setSelectedOperators}
-        onQualitiesChange={(qualities) => setFilters((current) => ({ ...current, qualities }))}
-        qualityStations={stations}
-        externalLoading={external.isLoading}
-        externalError={external.error}
-        onExternalRetry={external.retry}
+        onReset={() => setFilters(() => DEFAULT_MAP_FILTERS)}
+        onTogglePower={(id) => setFilters(() => ({
+          power: filters.power.includes(id) ? filters.power.filter(value => value !== id) : [...filters.power, id],
+        }))}
       />
-
-      <MapLegend qualities={qualities} isPricingMode={mapDisplayMode === "pricing"} />
 
       <MapViewport
         stations={filteredStations}
@@ -251,7 +169,6 @@ export default function IRVEMap() {
         selectedStation={visibleSelectedStation}
         isPanelOpen={hasOpenPanel}
         onStationSelect={(station) => {
-          setIsFiltersOpen(false);
           setIsAnalysisPanelOpen(false);
           updateState({ stationKey: station?.station_key ?? null });
         }}
@@ -268,9 +185,14 @@ export default function IRVEMap() {
         onTabChange={(stationTab) => updateState({ stationTab })}
       />
 
-      <LoadingOverlay loadState={waitingForLayers
-        ? { status: "loading", loaded: 0, total: 0, message: "Chargement des couches sélectionnées…" }
-        : loadState} />
+      <LoadingOverlay
+        loadState={waitingForLayers
+          ? { status: "loading", loaded: 0, total: 0, message: "Chargement des stations…" }
+          : loadState}
+        externalError={external.error}
+        isRetrying={external.isRetrying}
+        onExternalRetry={external.retry}
+      />
 
       <PricingModal />
     </div>

@@ -20,18 +20,8 @@ export function useMarkerOverlaps(
     map.on("moveend", update);
     map.on("resize", invalidate);
     document.fonts.ready.then(() => { if (active) invalidate(); });
-    // Reflow after the legend animation settles, not for every animation frame.
-    let resizeTimer: ReturnType<typeof setTimeout>;
-    const observer = new ResizeObserver(() => {
-      clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(update, 100);
-    });
-    const legend = map.getContainer().parentElement?.querySelector('[aria-label="Légende de la carte"]');
-    if (legend) observer.observe(legend);
     return () => {
       active = false;
-      clearTimeout(resizeTimer);
-      observer.disconnect();
       map.off("moveend", update);
       map.off("resize", invalidate);
     };

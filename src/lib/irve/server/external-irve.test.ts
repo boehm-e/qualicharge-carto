@@ -34,6 +34,21 @@ describe("server PAN import", () => {
     expect(mocks.fetch).toHaveBeenCalledTimes(1);
   });
 
+  it("omits EF-only stations and returns the same mixed-station PDCs in the map and detail", async () => {
+    mocks.fetch.mockResolvedValueOnce(new Response([
+      header + ",prise_type_ef,prise_type_2",
+      row("EF1").replace("STATION", "ONLY") + ",true,false",
+      row("EF2") + ",true,false",
+      row("MIXED") + ",true,true",
+    ].join("\n")));
+    const { getExternalDataset, getExternalStation } = await import("./external-irve");
+    const result = await getExternalDataset();
+    expect(result?.stations).toMatchObject([{ pdc_count: 1, pdc_itinerance_ids: ["MIXED"] }]);
+    expect(await getExternalStation("external:incomplete:ONLY")).toBeNull();
+    const detail = await getExternalStation("external:incomplete:STATION");
+    expect(detail?.pdcs.map(pdc => pdc.id_pdc_itinerance)).toEqual(["MIXED"]);
+  });
+
   it("does not publish a partial snapshot or hammer the source after failure", async () => {
     mocks.fetch.mockResolvedValueOnce(new Response("unavailable", {status: 503}));
     const { getExternalDataset } = await import("./external-irve");

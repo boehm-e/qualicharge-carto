@@ -42,7 +42,8 @@ export function StationDetailsPanel({
   onTabChange,
 }: StationDetailsPanelProps) {
   const { copiedKey, copy, reset } = useCopyToClipboard();
-  const panoramaPicture = usePanoramaPicture(station?.coordonneesXY);
+  const currentStation = isLoading ? null : station;
+  const panoramaPicture = usePanoramaPicture(currentStation?.coordonneesXY);
   const paymentTags = useMemo(() => (station ? getPaymentTags(station) : []), [station]);
   const sections = useMemo(() => (station ? buildSections(station) : []), [station]);
   const connectorStatusItems = useMemo(() => (station ? getConnectorStatusItems(station) : []), [station]);
@@ -52,19 +53,16 @@ export function StationDetailsPanel({
   useEffect(() => {
     reset();
   }, [station, reset]);
-  // const panelEyebrow = station?.nom_amenageur; 
-  const panelTitle = station?.nom_station ?? previewStation?.nom_station ?? "Aucune station sélectionnée";
-  const panelEyebrow = station ? `${station?.nom_amenageur}` : "Aucune station sélectionnée";
-  const panelSubtitle = station
-    ? station.adresse_station
+  const panelTitle = currentStation?.nom_station ?? previewStation?.nom_station ?? "Aucune station sélectionnée";
+  const panelEyebrow = currentStation?.nom_amenageur ?? previewStation?.nom_amenageur;
+  const panelSubtitle = currentStation
+    ? currentStation.adresse_station
     : isLoading
       ? "Chargement des détails de la station..."
       : "Cliquez sur une fiche depuis la carte pour afficher les détails complets de la station.";
   const panoramaHref = panoramaPicture
     ? `https://api.panoramax.xyz/?focus=pic/${panoramaPicture.lat}/${panoramaPicture.lon}&pic=${panoramaPicture.id}`
     : null;
-
-  const panelContacts = station?.contact_operateur
 
   const tabComponents: Record<StationTabId, React.ReactNode> = station
     ? {
@@ -88,7 +86,7 @@ export function StationDetailsPanel({
       eyebrow={panelEyebrow}
       title={panelTitle}
       subtitle={panelSubtitle}
-      stationContact={panelContacts}
+      stationContact={currentStation?.contact_operateur}
       labelledById="irve-sidepanel-title"
       headerPicture={panoramaPicture?.imageUrl}
       headerPictureHref={panoramaHref}

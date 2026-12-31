@@ -17,10 +17,10 @@ export function useStationDetails(stationKey: string | null): UseStationDetailsR
   const [error, setError] = useState<string | null>(null);
   const [previousStationKey, setPreviousStationKey] = useState(stationKey);
 
-  // Reset before rendering a different station, rather than in the fetch effect.
+  // Keep the tab mounted behind the loading overlay so its scroll position survives.
   if (previousStationKey !== stationKey) {
     setPreviousStationKey(stationKey);
-    setStation(null);
+    if (!stationKey) setStation(null);
     setIsLoading(Boolean(stationKey));
     setError(null);
   }

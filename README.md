@@ -29,7 +29,7 @@ remain supported.
 For example:
 
 ```text
-/#lat=48.87545&lng=2.35469&z=16&station=FRELCP12954429&tab=tarification&mode=tarification&connector=ccs&operator=Electra
+/#lat=44.11216&lng=4.85176&z=16&station=FRTSLP1759&tab=connecteurs&mode=disponibilite&power=ultraLevel1
 ```
 
 - `station`: station key; closing the panel removes it and `tab`.
@@ -38,12 +38,12 @@ For example:
   The original `markers` and `pricing` values remain accepted as aliases.
   Links using the removed `capacite-totale` / `plugCount` mode open availability instead.
 - `priced=0`: also show stations without a price in pricing mode (default: priced stations only).
-- Filters: `access=free|restricted`, repeated `power=ultraLevel2|ultraLevel1|veryFast|slow`,
-  repeated `connector=type2|ccs|chademo|ef`, `q` for station/PDC search, and repeated
-  `operator` for operator/developer names. Values use standard URL encoding.
+- Repeat `power=ultraLevel2|ultraLevel1|veryFast|slow|unknown` to select one or more bands of maximum station power.
+  `unknown` includes stations without a positive maximum power.
+  Legacy filters (`access`, `connector`, `q`, `operator`, `qualite`) are ignored.
 
 Default filters and the default tab are omitted. Invalid options fall back to defaults; unavailable or
-filtered-out stations are closed once the dataset and search filters have loaded.
+filtered-out stations are closed once both datasets have loaded.
 
 ## Data Environment
 
@@ -66,13 +66,19 @@ not a correction of the source coordinates.
 External payloads expose the rejected PDC count as `counts.incomplete.outsideTerritory`;
 primary refreshes log rejected locations. See [source and license](data/geography/README.md).
 
-### Local external IRVE layers
+### Connector coverage
 
-QualiCharge and **Données potentiellement incomplètes** are enabled by default.
-Both requests start together and markers appear after the selected layers finish loading.
+Both sources exclude PDCs declaring only EF sockets before station aggregation.
+This keeps EF-only stations off the map and excludes these PDCs from totals,
+availability and prices. Mixed PDCs count once and show only their other sockets.
+PDCs without connector information are retained.
+
+### External IRVE layer
+
+QualiCharge and the external layer are always enabled.
+Both requests start together and markers appear after both layers finish loading.
 The external layer shows additional PDCs from the French national IRVE static consolidation (PAN).
-Their live availability is unknown. The previous `qualite=externe` links select
-this layer too.
+Their live availability is unknown.
 
 The Next.js server streams the deduplicated national static CSV from the French
 Point d’accès national (PAN) on first use. It excludes the QualiCharge publisher and dataset, deleted
@@ -87,8 +93,7 @@ QualiCharge, joined by `id_pdc_itinerance`. The free-text `tarification` column 
 ignored. The index is reused from the shared primary cache, without extra calls to
 Open Data. Its refresh also invalidates external pricing on the next request.
 
-External data is requested only when an external layer is activated. The server
-retains map summaries, serialized JSON and row indexes. Next.js handles HTTP
+The server retains map summaries, serialized JSON and row indexes. Next.js handles HTTP
 compression. Details are read from the snapshot on demand. PAN updates and
 changes to the QualiCharge cache invalidate the external cache
 on its next request. Concurrent loads are deduplicated. Upstream failures produce a
@@ -97,9 +102,8 @@ retryable warning without preventing the QualiCharge map from loading.
 PDC IDs already displayed by QualiCharge are excluded. Unusable coordinates are omitted instead of placing markers arbitrarily.
 Rows without usable station/PDC IDs receive stable internal keys per file row.
 Station groups stay separate by quality so an external record is never silently
-promoted to the QualiCharge category. Counts in the quality controls are totals
-loaded per layer, before the other filters. Clusters are blue and display the
-station count.
+promoted to the QualiCharge category. Only the station panel identifies data
+quality. All markers use solid outlines. Blue clusters display the station count.
 
 ### Primary sources
 

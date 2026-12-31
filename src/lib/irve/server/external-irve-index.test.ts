@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { ExternalIndexBuilder, isUsableExternalLocation } from "./external-irve-index";
-import { DEFAULT_MAP_FILTERS, matchesStationFilters } from "../mapFilters";
+import { DEFAULT_MAP_FILTERS, getPowerFilterOptions, matchesStationFilters, POWER_FILTER_OPTIONS } from "../mapFilters";
 import type { QualichargeTariff } from "@/types/irve";
 vi.mock("server-only", () => ({}));
 
@@ -79,13 +79,47 @@ describe("external IRVE index", () => {
     expect(index.counts.incomplete.invalidCoordinates).toBe(1);
   });
 
-  it("includes the external layer by default, applies normal filters, and can hide all quality layers", () => {
+  it("keeps external stations subject to the same power filters", () => {
     const index = new ExternalIndexBuilder();
     index.add(row(), "incomplete", 0);
     const station = index.finish().stations[0];
     expect(matchesStationFilters(station, DEFAULT_MAP_FILTERS)).toBe(true);
-    expect(matchesStationFilters(station, { ...DEFAULT_MAP_FILTERS, qualities: ["incomplete"] })).toBe(true);
-    expect(matchesStationFilters(station, { ...DEFAULT_MAP_FILTERS, qualities: ["incomplete"], power: ["veryFast"] })).toBe(false);
-    expect(matchesStationFilters(station, { ...DEFAULT_MAP_FILTERS, qualities: [] })).toBe(false);
+    expect(matchesStationFilters(station, { power: ["slow"] })).toBe(true);
+    expect(matchesStationFilters(station, { power: ["veryFast"] })).toBe(false);
+  });
+
+  it("only offers the unknown power filter when at least one station lacks a power value", () => {
+    const index = new ExternalIndexBuilder();
+    index.add(row(), "incomplete", 0);
+    index.add(row({ id_station_itinerance: "STATION2", id_pdc_itinerance: "PDC2", puissance_nominale: "" }), "incomplete", 1);
+    const { stations } = index.finish();
+    const knownOptions = POWER_FILTER_OPTIONS.filter(option => option.id !== "unknown");
+    expect(getPowerFilterOptions([])).toEqual(knownOptions);
+    expect(getPowerFilterOptions([stations[0]])).toEqual(knownOptions);
+    expect(getPowerFilterOptions(stations)).toEqual(POWER_FILTER_OPTIONS);
+  });
+
+  it.each([
+    ["", "unknown"], ["0", "unknown"], ["7,4", "slow"], ["49,9", "slow"],
+    ["50", "veryFast"], ["150", "ultraLevel1"], ["350", "ultraLevel2"],
+  ])("matches exactly one power band for %s kW, including missing power", (power, expected) => {
+    const index = new ExternalIndexBuilder();
+    index.add(row({ puissance_nominale: power }), "incomplete", 0);
+    const station = index.finish().stations[0];
+    const ids = POWER_FILTER_OPTIONS.map(({ id }) => id);
+    expect(ids.filter(id => matchesStationFilters(station, { power: [id] }))).toEqual([expected]);
+    expect(matchesStationFilters(station, { power: ids })).toBe(true);
+  });
+
+  it("keeps unknown connectors and EF with another socket, including other types", () => {
+    const builder = new ExternalIndexBuilder();
+    const base = { prise_type_2: "false", prise_type_ef: "oui" };
+    builder.add(row(base), "incomplete", 0);
+    builder.add(row({ ...base, id_pdc_itinerance: "PDC2", prise_type_autre: "1" }), "incomplete", 1);
+    builder.add(row({ prise_type_2: "", id_pdc_itinerance: "PDC3" }), "incomplete", 2);
+    const { stations, counts, index } = builder.finish();
+    expect(counts.incomplete).toMatchObject({ efOnly: 1, displayedPdcs: 2 });
+    expect(stations[0].pdc_itinerance_ids).toEqual(["PDC2", "PDC3"]);
+    expect(index.get(stations[0].station_key)?.rows).toEqual([1, 2]);
   });
 });

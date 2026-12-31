@@ -252,7 +252,6 @@ export function getConnectorTags(station: QualichargeEVSEConsolidated) {
     station.summary.has_prise_type_2 && "Type 2",
     station.summary.has_prise_type_combo_ccs && "Combo CCS",
     station.summary.has_prise_type_chademo && "CHAdeMO",
-    station.summary.has_prise_type_ef && "Prise EF",
     station.summary.has_prise_type_autre && "Autre prise",
   ].filter(Boolean) as string[];
 }
@@ -277,7 +276,6 @@ export function isFunctionalPdc(pdc: QualichargeEVSEPdc, at = new Date()) {
     dynamic.etat_prise_type_2,
     dynamic.etat_prise_type_combo_ccs,
     dynamic.etat_prise_type_chademo,
-    dynamic.etat_prise_type_ef,
   ];
 
   const declaredStatuses = connectorStatuses.filter((status) => status != null);

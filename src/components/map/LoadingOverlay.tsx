@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { Alert } from "@codegouvfr/react-dsfr/Alert";
 import { Badge } from "@codegouvfr/react-dsfr/Badge";
+import { Button } from "@codegouvfr/react-dsfr/Button";
 import { Card } from "@codegouvfr/react-dsfr/Card";
 
 import { withBasePath } from "@/lib/base-path";
@@ -10,10 +11,31 @@ import type { LoadState } from "@/types/irve-runtime";
 
 export interface LoadingOverlayProps {
   loadState: LoadState;
+  externalError: string | null;
+  isRetrying: boolean;
+  onExternalRetry: () => void;
 }
 
-export function LoadingOverlay({ loadState }: LoadingOverlayProps) {
-  if (loadState.status === "done") return null;
+export function LoadingOverlay({ loadState, externalError, isRetrying, onExternalRetry }: LoadingOverlayProps) {
+  if (loadState.status === "done") {
+    if (!externalError && !isRetrying) return null;
+
+    return (
+      <div className="irve-external-notice">
+        <Alert
+          small
+          severity={isRetrying ? "info" : "warning"}
+          role="status"
+          description={isRetrying ? "Chargement des stations externes…" : (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span>Stations externes indisponibles</span>
+              <Button size="small" priority="secondary" onClick={onExternalRetry}>Réessayer</Button>
+            </div>
+          )}
+        />
+      </div>
+    );
+  }
 
   const stationLabel = `${loadState.loaded} station${loadState.loaded > 1 ? "s" : ""} chargée${
     loadState.loaded > 1 ? "s" : ""

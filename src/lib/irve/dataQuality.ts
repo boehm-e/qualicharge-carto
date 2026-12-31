@@ -5,7 +5,6 @@ export const DATA_QUALITY_OPTIONS = [
 
 export type DataQuality = typeof DATA_QUALITY_OPTIONS[number]["id"];
 export type ExternalDataQuality = Exclude<DataQuality, "qualicharge">;
-export type QualityCounts = Record<DataQuality, number>;
 
 export interface DataQualityMetadata {
   data_quality?: DataQuality;

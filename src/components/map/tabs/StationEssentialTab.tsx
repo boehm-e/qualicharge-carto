@@ -4,6 +4,7 @@ import { Card } from "@codegouvfr/react-dsfr/Card";
 import { Tag } from "@codegouvfr/react-dsfr/Tag";
 
 import { ScheduleTable } from "@/components/irve/ScheduleTable";
+import { hasKnownPower } from "@/lib/irve/mapFilters";
 import {
   formatDateTime,
   formatRelativeDateTime,
@@ -26,11 +27,13 @@ export function StationEssentialTab({ station, copiedKey, copy }: EssentialTabPr
         end={
           <div className="irve-sidepanel__hero">
             <ul className="fr-badges-group">
-              <li>
-                <Badge noIcon severity={getPowerSeverity(station.summary.max_power)}>
-                  {station.summary.max_power > 0 ? `${station.summary.max_power} kW maximum` : "Puissance non renseignée"}
-                </Badge>
-              </li>
+              {hasKnownPower(station.summary.max_power) && (
+                <li>
+                  <Badge noIcon severity={getPowerSeverity(station.summary.max_power)}>
+                    {station.summary.max_power} kW maximum
+                  </Badge>
+                </li>
+              )}
               <li>
                 <Badge noIcon severity="new">{station.pdcs.length} PDC</Badge>
               </li>
