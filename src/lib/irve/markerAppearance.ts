@@ -25,21 +25,3 @@ export function getPricingTone(dimension: string | null | undefined): PowerTone 
       return { bg: "#64748b", text: "#ffffff" };
   }
 }
-
-
-export const POWER_LEGEND = [
-  { power: 350, label: "≥ 350 kW" },
-  { power: 150, label: "150 à < 350 kW" },
-  { power: 50, label: "50 à < 150 kW" },
-  { power: 22, label: "22 à < 50 kW" },
-  { power: 7.4, label: "7,4 à < 22 kW" },
-  { power: 1, label: "< 7,4 kW" },
-  { power: null, label: "Puissance inconnue" },
-];
-
-export const PRICING_LEGEND = [
-  { dimension: "ENERGY", label: "Énergie · par kWh" },
-  { dimension: "TIME", label: "Durée · par heure" },
-  { dimension: "FLAT", label: "Forfait" },
-  { dimension: null, label: "Type non renseigné" },
-];

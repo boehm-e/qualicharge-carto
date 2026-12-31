@@ -46,6 +46,7 @@ export function MapSidePanel({
       id={id}
       className={`absolute inset-0 z-[1200] pointer-events-none ${className ? ` ${className}` : ""}`}
       aria-hidden={!isOpen}
+      inert={!isOpen}
     >
       <div
         data-map-side-panel-content
@@ -111,12 +112,12 @@ export function MapSidePanel({
           </div>
         </div>
 
-        <div className="relative min-h-0 flex flex-col" aria-busy={Boolean(loadingMessage)}>
+        <div className="relative min-h-0 flex flex-1 flex-col" aria-busy={Boolean(loadingMessage)}>
           <div
             data-map-side-panel-scroll
             inert={Boolean(loadingMessage)}
             aria-hidden={Boolean(loadingMessage)}
-            className={`min-h-0 flex flex-col gap-4 overflow-y-auto p-4 ${bodyClassName ? ` ${bodyClassName}` : ""}`}
+            className={`min-h-0 flex flex-1 flex-col gap-4 overflow-y-auto overscroll-contain p-4 [&>*]:shrink-0 ${bodyClassName ? ` ${bodyClassName}` : ""}`}
           >
             {children}
           </div>

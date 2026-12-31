@@ -10,6 +10,12 @@ import {
   toRequiredString,
 } from "../coerce";
 
+// Missing connector data alone must not hide an otherwise usable PDC.
+export function isEfOnly(pdc: QualichargeEVSEStatique) {
+  return pdc.prise_type_ef && !pdc.prise_type_2 && !pdc.prise_type_combo_ccs &&
+    !pdc.prise_type_chademo && !pdc.prise_type_autre;
+}
+
 export function toStaticRow(row: StaticSourceRow): QualichargeEVSEStatique {
   return {
     nom_amenageur: toRequiredString(row.nom_amenageur),

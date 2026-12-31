@@ -2,7 +2,7 @@ import type { QualichargeEVSEPdc } from "@/types/irve";
 import type { IRVEMapStation } from "@/types/irve-runtime";
 import type { ExternalDataQuality } from "@/lib/irve/dataQuality";
 import { consolidateStation, createMapStation, getDynamicSummary } from "./stations/consolidate";
-import { toStaticRow } from "./stations/static-row";
+import { isEfOnly, toStaticRow } from "./stations/static-row";
 import type { StaticSourceRow } from "./sources/types";
 import type { ApplicableTariffsByPdc } from "./tariffs/types";
 import { toPublicTariff } from "./tariffs";
@@ -32,7 +32,7 @@ export class ExternalIndexBuilder {
   private index = new Map<string, { quality: ExternalDataQuality; rows: number[] }>();
   private pricingPdcs = new Map<string, QualichargeEVSEPdc[]>();
   readonly counts = {
-    incomplete: { rows: 0, displayedPdcs: 0, duplicates: 0, invalidCoordinates: 0, outsideTerritory: 0 },
+    incomplete: { rows: 0, displayedPdcs: 0, duplicates: 0, invalidCoordinates: 0, outsideTerritory: 0, efOnly: 0 },
   };
   private now = new Date();
 
@@ -44,6 +44,7 @@ export class ExternalIndexBuilder {
     const pdcId = validId(row.id_pdc_itinerance);
     if (pdcId && this.seen.has(pdcId.toUpperCase())) { stats.duplicates++; return; }
     const pdc = normalizeExternalRow(row, this.tariffs);
+    if (isEfOnly(pdc)) { stats.efOnly++; return; }
     const location = locatePdc(pdc.coordonneesXY);
     if (location === "invalid") { stats.invalidCoordinates++; return; }
     if (location === "outside") { stats.outsideTerritory++; return; }

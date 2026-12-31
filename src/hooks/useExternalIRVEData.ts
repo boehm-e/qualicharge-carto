@@ -4,13 +4,13 @@ import { useCallback, useEffect, useState } from "react";
 import { withBasePath } from "@/lib/base-path";
 import type { IRVEMapStation } from "@/types/irve-runtime";
 
-export function useExternalIRVEData(enabled: boolean) {
+export function useExternalIRVEData() {
   const [stations, setStations] = useState<IRVEMapStation[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    if (!enabled || stations !== null) return;
+    if (stations !== null) return;
     const controller = new AbortController();
     // React may run setup and cleanup together in development. Only start the
     // request once the subscription survives that first cleanup.
@@ -26,8 +26,9 @@ export function useExternalIRVEData(enabled: boolean) {
       }
     });
     return () => controller.abort();
-  }, [enabled, stations, attempt]);
+  }, [stations, attempt]);
 
   const retry = useCallback(() => { setError(null); setAttempt((value) => value + 1); }, []);
-  return { stations, error, isLoading: enabled && stations === null && error === null, retry };
+  const isLoading = stations === null && error === null;
+  return { stations, error, isLoading, isRetrying: isLoading && attempt > 0, retry };
 }

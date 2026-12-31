@@ -13,7 +13,6 @@ export function getMarkerCardHtml({
   primaryTextColor,
   secondaryTextColor,
   isSelected = false,
-  isExternal = false,
 }: {
   primaryLabel: string;
   secondaryLabel: string;
@@ -21,10 +20,9 @@ export function getMarkerCardHtml({
   primaryTextColor?: string | null;
   secondaryTextColor?: string | null;
   isSelected?: boolean;
-  isExternal?: boolean;
 }) {
   const shape = getMarkerShape(40, 56);
-  return `<div class="irve-point-card${isSelected ? " is-selected" : ""}${isExternal ? " is-external" : ""}" style="visibility:hidden">
+  return `<div class="irve-point-card${isSelected ? " is-selected" : ""}" style="visibility:hidden">
     <svg class="irve-point-card__shape" viewBox="${shape.viewBox}" aria-hidden="true">
       <path data-marker-pointer d="${shape.pointer}" fill="#f8fafc" />
       ${isSelected ? `<path d="${shape.outline}" class="irve-point-card__selection" />` : ""}

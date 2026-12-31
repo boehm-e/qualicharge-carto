@@ -1,5 +1,5 @@
 import type { AccessibilitePMR, ConditionAcces } from "@/types/irve";
-import type { DataQualityMetadata, QualityCounts } from "@/lib/irve/dataQuality";
+import type { DataQualityMetadata } from "@/lib/irve/dataQuality";
 
 export interface IRVEMapStationSummary {
   max_power: number;
@@ -57,10 +57,6 @@ export type IRVERow = IRVEMapStation;
 
 export type DataLoadStatus = "idle" | "loading" | "done" | "error";
 
-export interface IRVEClusterAggregates {
-  quality_counts: QualityCounts;
-}
-
 export interface IRVEPointProperties {
   cluster: false;
   id: number;
@@ -85,7 +81,6 @@ export type IRVEClusterFeature = {
     cluster_id: number;
     point_count: number;
     point_count_abbreviated: string | number;
-    quality_counts?: QualityCounts;
   };
   geometry: {
     type: "Point";

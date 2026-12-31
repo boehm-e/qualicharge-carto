@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { getConnectorTags } from "@/lib/irve/formatters";
 import { getConnectorStatusItems } from "@/components/map/tabs/shared";
 import type { DynamicSourceRow, StaticSourceRow } from "./sources/types";
 import type { QualichargeTariff } from "@/types/irve";
@@ -60,6 +61,27 @@ describe("active station PDC consolidation", () => {
     expect(stationsByKey.get("FRTSLP1759")?.pdcs.map((pdc) => pdc.id_pdc_itinerance)).toEqual(["FRENCH"]);
     expect(stations.find((station) => station.station_key === "FRTSLP1759")).toMatchObject({ pdc_count: 1, summary: { max_power: 22 } });
   });
+  it("excludes EF-only PDCs from stations, prices and availability, retaining mixed PDCs", async () => {
+    const ef = { ...staticRow("EF", 3), prise_type_combo_ccs: false, prise_type_ef: true };
+    fixtures.staticRows = [
+      { ...ef, id_station_itinerance: "ONLY", id_pdc_itinerance: "SINGLE" },
+      ef,
+      { ...staticRow("MIXED", 50), prise_type_ef: true },
+    ];
+    fixtures.dynamicRows = ["SINGLE", "EF", "MIXED"].map((id) => status(id));
+    fixtures.tariffs.set("EF", tariff("EF", 0.01));
+    const { stations, stationsByKey } = await loadIRVEDataset();
+    expect(stationsByKey.has("ONLY")).toBe(false);
+    expect(stations).toHaveLength(1);
+    expect(stations[0]).toMatchObject({
+      pdc_count: 1, pdc_itinerance_ids: ["MIXED"], has_tarification: false,
+      summary: { total_power: 50 }, dynamic_summary: { available_count: 1 },
+    });
+    const details = stationsByKey.get("FRTSLP1759")!;
+    expect(getConnectorTags(details)).toEqual(["Combo CCS"]);
+    expect(getConnectorStatusItems(details).map(({ label }) => label)).toEqual(["Combo CCS"]);
+  });
+
   it("counts Orange's 32 recent PDCs and CCS connectors instead of 41 static rows", async () => {
     fixtures.staticRows = Array.from({ length: 41 }, (_, i) => ({ ...staticRow(`PDC${i}`), prise_type_2: i < 8 || i >= 32 }));
     fixtures.dynamicRows = Array.from({ length: 40 }, (_, i) => status(`PDC${i}`, i < 32 ? "2026-11-04T11:00:00Z" : "2026-03-04T11:00:00Z"));

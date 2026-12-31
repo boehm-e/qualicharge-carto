@@ -27,14 +27,14 @@ function parseCoordinates(coords: string | null | undefined) {
 
 export function usePanoramaPicture(coords: string | null | undefined, delta = 0.0002) {
   const parsedCoords = useMemo(() => parseCoordinates(coords), [coords]);
-  const [picture, setPicture] = useState<PanoramaResult | null>(null);
+  const [picture, setPicture] = useState<{ coords: string; panorama: PanoramaResult } | null>(null);
 
   useEffect(() => {
     if (!PANORAMA_ENABLED) {
       return;
     }
 
-    if (!parsedCoords) {
+    if (!coords || !parsedCoords) {
       return;
     }
 
@@ -47,7 +47,7 @@ export function usePanoramaPicture(coords: string | null | undefined, delta = 0.
     })
       .then((panorama) => {
         if (!isCancelled) {
-          setPicture(panorama);
+          setPicture(panorama ? { coords, panorama } : null);
         }
       })
       .catch(() => {
@@ -59,11 +59,11 @@ export function usePanoramaPicture(coords: string | null | undefined, delta = 0.
     return () => {
       isCancelled = true;
     };
-  }, [delta, parsedCoords]);
+  }, [coords, delta, parsedCoords]);
 
   if (!PANORAMA_ENABLED) {
     return null;
   }
 
-  return parsedCoords ? picture : null;
+  return picture && picture.coords === coords ? picture.panorama : null;
 }
